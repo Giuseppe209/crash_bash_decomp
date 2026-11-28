@@ -9,6 +9,7 @@
  *     fp STEP all ... rand ... game ... heroes ... objects ... heap ... pads ... sound ...
  * Each part is that step's alone, and `all` is every step's so far: two runs with the same `all` have agreed at every step. */
 #include <stddef.h>
+#include <stdint.h>
 #include "../../platform/settings.h"
 #include "common.h"
 #include "bash/main.h"
@@ -37,9 +38,13 @@ static u32 fold_word(u32 h, u32 word) {
     return fold(h, b, 4);
 }
 
-/* A pointer the game holds is only followed if it's into the heap, so a stale one reads old bytes and nothing worse. */
+/* A pointer the game holds is only followed if it's into the heap, so a stale one reads old bytes and nothing worse. As numbers, so that
+   one near the top of memory can't wrap round past the check: Manic Panic has an object whose engine is -1, and p + size came to 0xC7
+   (a player's crash in 1.5.2, 2026-11-28). */
 static s32 in_heap(const void *p, size_t size) {
-    return (const u8 *)p >= HeapArena && (const u8 *)p + size <= ARENA_END;
+    uintptr_t at = (uintptr_t)p, start = (uintptr_t)HeapArena;
+
+    return at >= start && size <= HEAP_ARENA_BYTES && at - start <= HEAP_ARENA_BYTES - size;
 }
 
 static u32 place(const void *p) {
