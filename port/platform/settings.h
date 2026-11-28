@@ -22,7 +22,7 @@ typedef struct Settings {
     int render_w, render_h; /* 0 x 0: as sharp as the window can show. Else what the game draws at, whatever the window's size */
     int vsync;
     int cheat_menu;    /* the original's hidden cheat menu, in the pause menu */
-    int fps;           /* 30 is the game's own rate; 60 and 120 draw between its frames */
+    int fps;           /* 30 is the game's own rate; 60 and 120 draw between its frames; 0 is UNLIMITED (the user's ask, 2026-11-28) */
     int antialias;     /* samples a pixel: 1 is off, or 2, 4 or 8 */
     int smooth;        /* textures filtered, rather than the original's square texels */
     int widescreen;    /* a wider window shows more of the world */

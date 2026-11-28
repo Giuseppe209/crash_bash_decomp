@@ -369,6 +369,23 @@ void host_wait_vblank(void) {
     if (now > NextVblank + step + freq / 4) {
         NextVblank = now;
     }
+    /* UNLIMITED: a picture every so often by the clock, whatever's due before the next vblank (gfx_unlimited_rate) */
+    if (settings()->fps == 0) {
+        static Uint64 LastPicture;
+        Uint64 every = freq / (Uint64)gfx_unlimited_rate(), end = NextVblank + step;
+
+        if (LastPicture + every < now) {
+            LastPicture = now - every;
+        }
+        while (LastPicture + every < end) {
+            LastPicture += every;
+            wait_until(LastPicture);
+            gfx_present();
+        }
+        wait_until(end);
+        NextVblank += step;
+        return;
+    }
     for (i = 1; i <= pictures; i++) {
         wait_until(NextVblank + step * i / pictures);
         gfx_present();

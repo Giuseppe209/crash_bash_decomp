@@ -142,7 +142,7 @@ void settings_load(void) {
             Current.cheat_menu = a != 0;
         } else if (sscanf(line, "vsync=%d", &a) == 1) {
             Current.vsync = a != 0;
-        } else if (sscanf(line, "fps=%d", &a) == 1 && (a == 30 || a == 60 || a == 120)) {
+        } else if (sscanf(line, "fps=%d", &a) == 1 && (a == 0 || a == 30 || a == 60 || a == 120)) {
             Current.fps = a;
         } else if (sscanf(line, "antialias=%d", &a) == 1 && (a == 1 || a == 2 || a == 4 || a == 8)) {
             Current.antialias = a;
@@ -259,7 +259,8 @@ static void save_settings(void) {
     fprintf(f, "; What the game draws at, width x height: 0x0 is as sharp as the window can show\nrender=%dx%d\n", Current.render_w,
             Current.render_h);
     fprintf(f, "; Wait for the screen's refresh, so the picture never tears\nvsync=%d\n", Current.vsync);
-    fprintf(f, "; Frames a second: 30 is the PlayStation's; 60 and 120 draw between its frames, and the game plays the same\nfps=%d\n",
+    fprintf(f, "; Frames a second: 30 is the PlayStation's; 60 and 120 draw between its frames, and the game plays the same; 0 is unlimited,\n"
+               "; the screen's own rate with vsync on, else up to 500\nfps=%d\n",
             Current.fps);
     fprintf(f, "; Anti-aliasing: 1 is off, or 2, 4 or 8 samples a pixel\nantialias=%d\n", Current.antialias);
     fprintf(f, "; Textures filtered, rather than the original's square texels\nsmooth=%d\n", Current.smooth);
@@ -297,13 +298,15 @@ static void save_settings(void) {
    again when the launcher's PLAY or an online game starts it, as the launcher may have changed them. */
 void settings_log(const char *when) {
     const Settings *s = &Current;
-    char line[2048];
+    char line[2048], fps_text[16];
     size_t at;
     int i;
 
-    printf("settings (%s): %s %dx%d%s, render %dx%d, %d FPS, vsync %d, widescreen %d, antialias %d, smooth %d, upscale %d, icons %d\n",
+    snprintf(fps_text, sizeof(fps_text), s->fps == 0 ? "unlimited" : "%d", s->fps);
+
+    printf("settings (%s): %s %dx%d%s, render %dx%d, %s FPS, vsync %d, widescreen %d, antialias %d, smooth %d, upscale %d, icons %d\n",
            when, s->fullscreen ? "fullscreen" : "window", s->window_w, s->window_h, s->maximized ? " maximised" : "", s->render_w,
-           s->render_h, s->fps, s->vsync, s->widescreen, s->antialias, s->smooth, s->upscale, s->icons);
+           s->render_h, fps_text, s->vsync, s->widescreen, s->antialias, s->smooth, s->upscale, s->icons);
     printf("settings (%s): skip intro %d, skip loading %d, cheat menu %d, extra heroes %d, prompts %s, stick deadzone %d%%, "
            "touch buttons apart %d, language %s, online sound: music %d, fx %d, %s\n", when, s->skip_intro, s->skip_loading, s->cheat_menu,
            s->extra_heroes, prompts_id(s->button_prompts), s->stick_deadzone, s->buttons_apart, settings_language_id(s->language), s->online_music, s->online_sfx,

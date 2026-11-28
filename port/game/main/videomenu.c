@@ -22,7 +22,7 @@ static const struct {
     { "WINDOW SIZE", "THE SIZE OF THE WINDOW ON YOUR SCREEN" },
 #endif
     { "RESOLUTION", "THE SIZE THE GAME DRAWS AT" },
-    { "FRAME RATE", "30 IS THE ORIGINAL, 60 AND 120 ARE SMOOTHER" },
+    { "FRAME RATE", "30 IS THE ORIGINAL, HIGHER IS SMOOTHER" },
     { "VSYNC", "MATCH YOUR SCREEN, TO STOP TEARING" },
     { "ANTIALIAS", "SMOOTHS THE EDGES OF THINGS, HIGHER IS SLOWER" },
     { "TEXTURES", "SHARP IS THE ORIGINAL, SMOOTH BLENDS PIXELS" },
@@ -117,7 +117,8 @@ void video_option_change(s32 i, s32 dir) {
         step_size(RenderSizes, NUM_OF(RenderSizes), &s->render_w, &s->render_h, dir);
         break;
     case VIDEO_FPS:
-        s->fps = dir > 0 ? (s->fps == 30 ? 60 : s->fps == 60 ? 120 : 30) : (s->fps == 30 ? 120 : s->fps == 120 ? 60 : 30);
+        /* 30, 60, 120, UNLIMITED (0) and round */
+        s->fps = dir > 0 ? (s->fps == 30 ? 60 : s->fps == 60 ? 120 : s->fps == 120 ? 0 : 30) : (s->fps == 30 ? 0 : s->fps == 0 ? 120 : s->fps == 120 ? 60 : 30);
         break;
     case VIDEO_VSYNC:
         s->vsync = !s->vsync;
@@ -168,7 +169,7 @@ void video_option_value(s32 i, char *text, s32 size) {
         }
         break;
     case VIDEO_FPS:
-        snprintf(text, size, "%d", s->fps);
+        snprintf(text, size, s->fps == 0 ? "UNLIMITED" : "%d", s->fps);
         break;
     case VIDEO_VSYNC:
         snprintf(text, size, "%s", s->vsync ? "ON" : "OFF");

@@ -36,7 +36,7 @@ typedef struct GfxEdge {
 typedef struct GfxConfig {
     int width, height; /* what it draws at. 0 x 0: as sharp as the window can show */
     int vsync;
-    int fps;           /* 30 draws once for each of the game's frames; higher draws between them too, through gfx_present */
+    int fps;           /* 30 draws once for each of the game's frames; higher draws between them too, through gfx_present; 0 is UNLIMITED */
     int antialias;     /* samples a pixel: 1 is off */
     int smooth;        /* textures filtered, rather than their square texels */
     int wide;          /* a wider window shows more of the world, rather than bars at the sides */
@@ -78,6 +78,8 @@ void gfx_tri(int key, const GfxVert v[3], const GfxTex *tex, int blend);
 void gfx_face_tri(int key, const GfxVert v[3], const GfxTex *tex, int blend, int wind, int hidden);
 /* Whether pictures are drawn between the game's frames. */
 int gfx_stepping(void);
+#define GFX_UNLIMITED_CAP 500 /* UNLIMITED's most pictures a second, with vsync off: more is only heat (a Steam Deck's, a laptop's) */
+int gfx_unlimited_rate(void); /* UNLIMITED's pictures a second: the screen's rate with vsync on, else the cap */
 /* The window has a new size: the picture's redrawn at it, if that's what the settings ask. */
 void gfx_window_resized(void);
 /* v[0] v[1] v[2] v[3] in PS1 quad order (Z), as two triangles. */

@@ -133,6 +133,9 @@ static int PictureRate;
 static int VsyncOn = 1;
 static float PicturesFree;
 static int BaseStale;
+/* UNLIMITED (fps 0): a picture's place between the two frames goes by the clock, as their number in a frame isn't fixed */
+static int Unlimited;
+static Uint64 FrameStart, FrameLength;
 
 static int AtlasSize = ATLAS_NORMAL;
 static int Upscale = 1;
@@ -552,7 +555,8 @@ void gfx_configure(const GfxConfig *config) {
     }
     set_vsync(config->vsync);
     Smooth = config->smooth;
-    Stepping = config->fps > 30;
+    Stepping = config->fps == 0 || config->fps > 30;
+    Unlimited = config->fps == 0;
     PictureRate = config->fps;
     StepsPerFrame = 2 * config->fps / 60;
     StepsDone = 0;
@@ -814,7 +818,8 @@ int gfx_init(void *window, const GfxConfig *config) {
         fprintf(stderr, "GPU resources: %s\n", SDL_GetError());
         return 0;
     }
-    Stepping = config->fps > 30;
+    Stepping = config->fps == 0 || config->fps > 30;
+    Unlimited = config->fps == 0;
     PictureRate = config->fps;
     StepsPerFrame = 2 * config->fps / 60;
     Tris = malloc(sizeof(Tri) * MAX_TRIS);
@@ -935,6 +940,16 @@ void gfx_face_tri(int key, const GfxVert v[3], const GfxTex *tex, int blend, int
 
 int gfx_stepping(void) {
     return Stepping;
+}
+
+/* UNLIMITED's pictures a second: the screen's rate with vsync on, as one more would only be dropped; without, as many as the cap */
+int gfx_unlimited_rate(void) {
+    const SDL_DisplayMode *mode = Window != NULL ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(Window)) : NULL;
+
+    if (VsyncOn && mode != NULL && mode->refresh_rate > 0) {
+        return (int)(mode->refresh_rate + 0.5f);
+    }
+    return GFX_UNLIMITED_CAP;
 }
 
 void gfx_quad(int key, const GfxVert v[4], const GfxTex *tex, int blend) {
@@ -2045,6 +2060,8 @@ void gfx_end_frame(void) {
     Tri *swap = Tris;
 
     if (Stepping) {
+        Uint64 now = SDL_GetPerformanceCounter(), freq = SDL_GetPerformanceFrequency();
+
         find_movement();
         /* as many steps as this frame took to come round */
         if (StepsDone > 0) {
@@ -2052,6 +2069,10 @@ void gfx_end_frame(void) {
         }
         StepsDone = 0;
         BaseStale = 1;
+        /* and as long as it took, for UNLIMITED: a 60th to a 15th of a second, so a stall (a load, a window drag) doesn't stretch the next */
+        FrameLength = FrameStart != 0 ? now - FrameStart : freq / 30;
+        FrameLength = FrameLength < freq / 60 ? freq / 60 : FrameLength > freq / 15 ? freq / 15 : FrameLength;
+        FrameStart = now;
     }
     Tris = Shown;
     Shown = swap;
@@ -2081,7 +2102,7 @@ static int picture_fits(void) {
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(Window));
     float rate = mode != NULL ? mode->refresh_rate : 0;
 
-    if (!VsyncOn || rate <= 0 || (float)PictureRate <= rate * SCREEN_RATE_LEEWAY) {
+    if (Unlimited || !VsyncOn || rate <= 0 || (float)PictureRate <= rate * SCREEN_RATE_LEEWAY) {
         return 1;
     }
     PicturesFree += rate / (float)PictureRate;
@@ -2096,7 +2117,13 @@ void gfx_present(void) {
     if (Stepping) {
         StepsDone++;
         if (picture_fits()) {
-            draw_shown(StepsDone >= StepsPerFrame ? 1.0f : (float)StepsDone / StepsPerFrame);
+            if (Unlimited) {
+                float t = (float)(SDL_GetPerformanceCounter() - FrameStart) / (float)FrameLength;
+
+                draw_shown(t >= 1 ? 1.0f : t);
+            } else {
+                draw_shown(StepsDone >= StepsPerFrame ? 1.0f : (float)StepsDone / StepsPerFrame);
+            }
         }
     }
 }

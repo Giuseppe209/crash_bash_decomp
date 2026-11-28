@@ -678,6 +678,8 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-28: FRAME RATE UNLIMITED (players' ask): the screen's rate with V-Sync on, up to 500 without, each picture placed by the
+  clock; `--fps unlimited` and `--vsync 0|1` for test runs. 60 with V-Sync on this 60 Hz screen, 500 off; fingerprints match 30's.
 - 2026-11-28: A player's 1.5.2 crash in Manic Panic: the fingerprint's heap check (in_heap) let a -1 engine pointer through, as
   p + size wrapped round; it compares as numbers now. Found by rebuilding 9565ca79 in a worktree (the same code to the address).
 - 2026-11-28: EXPORT TO A CARD asks USA or EUROPE first (a message box, the user's ask); the European save it writes is the same

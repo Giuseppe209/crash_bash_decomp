@@ -613,7 +613,7 @@ int main(int argc, char **argv) {
     int window_w = 0, window_h = 0, render_w = -1, render_h = -1, cheat_menu = 0, boss_beat = 0, bot = 0, cheats = 0, aim = 0, stall = 0;
     int extra[4] = { 0 }, extra_heroes = 0, heroes[4] = { 0 };
     const char *extra_names[4] = { NULL, NULL, NULL, NULL };
-    int draw_every = 0, test_sound = 0, test_adventure = 0, test_challenge = -1, no_launcher = 0, launcher = 0, skip_intro = 0, skip_loading = 0, testing = 0, fps = 0, test_mode = -1, tile = 0, tiles = 0;
+    int draw_every = 0, test_sound = 0, test_adventure = 0, test_challenge = -1, no_launcher = 0, launcher = 0, skip_intro = 0, skip_loading = 0, testing = 0, fps = 0, vsync = -1, test_mode = -1, tile = 0, tiles = 0;
     int fingerprints = 0, game_clock_sound = 0, online, no_sound = 0, restart_on_play = 0, stick_deadzone = -1, prompts = -1, check_crash = 0, language = -1;
     const char *import_card = NULL;
     int prepare = 0;
@@ -846,7 +846,10 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--launcher") == 0) {
             launcher = 1;
         } else if (strcmp(argv[i], "--fps") == 0 && i + 1 < argc) {
-            fps = atoi(argv[++i]);
+            fps = strcmp(argv[i + 1], "unlimited") == 0 ? -1 : atoi(argv[i + 1]);
+            i++;
+        } else if (strcmp(argv[i], "--vsync") == 0 && i + 1 < argc) {
+            vsync = atoi(argv[++i]) != 0;
         } else if (strcmp(argv[i], "--antialias") == 0 && i + 1 < argc) {
             antialias = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--smooth") == 0) {
@@ -1088,8 +1091,11 @@ int main(int argc, char **argv) {
     if (skip_loading) {
         settings()->skip_loading = 1;
     }
-    if (fps == 30 || fps == 60 || fps == 120) {
-        settings()->fps = fps;
+    if (fps == 30 || fps == 60 || fps == 120 || fps == -1) {
+        settings()->fps = fps < 0 ? 0 : fps;
+    }
+    if (vsync >= 0) {
+        settings()->vsync = vsync;
     }
     /* a test run has the game's own button prompts, so its pictures are as they always were, unless it asks */
     if (testing) {

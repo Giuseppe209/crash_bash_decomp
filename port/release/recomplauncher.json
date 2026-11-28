@@ -75,11 +75,12 @@
     },
     {
       "id": "fps", "label": "Frame rate", "group": "Picture",
-      "help": "30 is the PlayStation's. 60 and 120 draw between its frames: smoother, and the game plays exactly the same.",
+      "help": "30 is the PlayStation's. 60, 120 and Unlimited draw between its frames: smoother, and the game plays exactly the same. Unlimited is your screen's own rate with V-Sync on, or up to 500 without.",
       "choices": [
         { "label": "30 FPS", "set": { "fps": "30" } },
         { "label": "60 FPS", "set": { "fps": "60" } },
-        { "label": "120 FPS", "set": { "fps": "120" } }
+        { "label": "120 FPS", "set": { "fps": "120" } },
+        { "label": "Unlimited", "set": { "fps": "0" } }
       ],
       "defaults": { "fps": "30" }
     },
