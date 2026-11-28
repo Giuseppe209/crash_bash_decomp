@@ -39,7 +39,7 @@ leads**, add any new gotcha, and add one short entry at the top of the
   - Windows (Direct3D 12) builds on the host with CMake. Linux (Vulkan) builds and is tested in `tools/dl`'s container, on a virtual
     screen with software Vulkan: never yet on a real Linux desktop and graphics card. Android (Vulkan) builds in `tools/da`, is
     tested in the emulator, and works on the user's phone; a phone that folds has only been tried in the emulator (7.15), as has its MOBILE FOLD option. No Mac.
-  - Releases are on GitHub, each with the user's OK: v0.1.0 (2026-11-01) to v1.5.2 (2026-11-26, the hero tool starts on any PC and has no debug information; v1.5.1, 2026-11-24, PLAY after a while on the launcher no longer starts the demo; v1.5.0, 2026-11-24, custom heroes and the hero tool in place of Ripper Roo and Pinstripe, and fuller logs; v1.4.1, 2026-11-21, mouse buttons bound to controls work in the game's menus; v1.4.0, 2026-11-20, the team games' crash fixed, logs, RecompLauncher and achievements; v1.3.0, 2026-11-18, button prompts and mouse buttons; v1.2.0, 2026-11-13, phones that fold and the DATA page;
+  - Releases are on GitHub, each with the user's OK: v0.1.0 (2026-11-01) to v1.6.0 (2026-11-28, the European disc in five languages, memory cards, UNLIMITED; v1.5.2, 2026-11-26, the hero tool starts on any PC and has no debug information; v1.5.1, 2026-11-24, PLAY after a while on the launcher no longer starts the demo; v1.5.0, 2026-11-24, custom heroes and the hero tool in place of Ripper Roo and Pinstripe, and fuller logs; v1.4.1, 2026-11-21, mouse buttons bound to controls work in the game's menus; v1.4.0, 2026-11-20, the team games' crash fixed, logs, RecompLauncher and achievements; v1.3.0, 2026-11-18, button prompts and mouse buttons; v1.2.0, 2026-11-13, phones that fold and the DATA page;
     v1.1.0, 2026-11-11, the sticks' deadzone and the mouse in every menu; v1.0.0, 2026-11-10, brought online play and couch play), for
     Windows, Linux and Android.
     `node port/package.mjs` makes them (PORT.md, A release).
@@ -678,6 +678,9 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-28: 1.6.0 published at the user's word: the European disc in its five languages, PS1 memory cards both ways, UNLIMITED,
+  the Manic Panic crash. Packaged checks (build/port/rel160-*.sh): Windows modes 39, heroes, menu, mouse 6, controls 9, European
+  modes 39 and online 27; Linux modes, heroes, menu, controls; Android modes, heroes; en/fr/de fingerprints alike, every step.
 - 2026-11-28: FRAME RATE UNLIMITED (players' ask): the screen's rate with V-Sync on, up to 500 without, each picture placed by the
   clock; `--fps unlimited` and `--vsync 0|1` for test runs. 60 with V-Sync on this 60 Hz screen, 500 off; fingerprints match 30's.
 - 2026-11-28: A player's 1.5.2 crash in Manic Panic: the fingerprint's heap check (in_heap) let a -1 engine pointer through, as

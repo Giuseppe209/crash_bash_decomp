@@ -5,8 +5,9 @@ at https://github.com/jake-r-r-w/crash_bash_decomp. It isn't an emulator.
 
 This download has no game data. You need your own copy of Crash Bash, the USA
 release (SCUS-94570) or the European one (SCES-02834). With the European disc
-the game plays in English, as the USA version does, with the European disc's
-own art and logos.
+it plays in English, French, German, Italian or Spanish, with that disc's own
+art, logos and speech: pick the language on the main menu's Options page, or
+on the Game page under Settings in the menu the game opens with.
 
 
 GETTING STARTED
@@ -108,7 +109,8 @@ always did until you turn them on:
   TEXTURES      SMOOTH blends the textures' pixels
   UPSCALE       Rounds off textures on your PC, from your own data
   ICONS         CRISP sharpens the hero and boss pictures
-  FRAME RATE    30 is the original, 60 and 120 are smoother
+  FRAME RATE    30 is the original, 60 and 120 are smoother, and UNLIMITED
+                is your screen's own rate with VSYNC on, or up to 500 without
 
 
 CUSTOM HEROES
@@ -190,7 +192,10 @@ YOUR SAVES AND SETTINGS
 
 @SAVES@
 There's no memory card to set up: save at the computer in a warp room, as in
-the game.
+the game. To bring saves over from an emulator, or take them to one, the DATA
+page (under Settings in the menu the game opens with) has IMPORT FROM A CARD
+and EXPORT TO A CARD: a PS1 memory card's file (.srm, .mcd or .mcr), from the
+USA game or the European one. An import keeps a copy of the saves it replaces.
 
 To keep everything beside the game instead (on a USB stick, say), put an empty
 file called portable.txt next to it. The saves, the settings and the game's

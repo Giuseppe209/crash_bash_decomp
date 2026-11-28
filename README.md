@@ -25,7 +25,7 @@ On Android, install the `.apk` from the same release, and the first time it asks
 | **Resolution**    | Any window size and render resolution                  |
 | **Fullscreen**    | Or a window, whichever you like                        |
 | **Vsync**         | On or off                                              |
-| **Frame rate**    | 30, 60 or 120 FPS                                      |
+| **Frame rate**    | 30, 60 or 120 FPS, or unlimited                        |
 | **Widescreen**    | Shows more of the world, with extra scenery where needed |
 | **Anti-aliasing** | 2x, 4x or 8x                                           |
 | **Filtering**     | Smooth textures, or the original's square texels       |
@@ -36,12 +36,13 @@ On Android, install the `.apk` from the same release, and the first time it asks
 | **Online play**   | Up to four players on their own machines, with no servers: by your network, a join code or a virtual network |
 | **Controllers**   | Up to four players on one machine, with a screen to put the controllers in order; analog sticks, with a deadzone of your choosing, and rumble, or the keyboard; every key and button can be changed; the menus work with the mouse too |
 | **Touch**         | On Android, faint buttons over the picture, or a controller |
-| **Saves**         | Kept in a file, with no memory card to set up          |
+| **Saves**         | Kept in a file, with no memory card to set up; brought over from an emulator's PS1 memory card, or taken to one (USA or European) |
+| **Languages**     | With the European disc: English, French, German, Italian or Spanish, its speech too |
 | **Quick start**   | Skip the logos and the loading screens                 |
 | **Cheat menu**    | The original's hidden cheats, in the pause menu        |
 | **Achievements**  | In [RecompLauncher](https://recomplauncher.com/game/crash-bash-decomp), with [Recomp Achievements](https://github.com/elripalda/RecompAchievements): trophies, gems, crystals, relics, the bosses and 200% |
 
-It needs 64-bit Windows 10 or 11 and Direct3D 12, 64-bit Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora 35 and later) and Vulkan, or Android 8.0 or newer with Vulkan. The Linux version hasn't been played on a real Linux PC with a graphics card yet, only in software. There's no Mac version. The USA and European discs are supported (the European disc plays in English); the Japanese isn't. Playing with several controllers at once, and online play between two homes, haven't been tested by people yet.
+It needs 64-bit Windows 10 or 11 and Direct3D 12, 64-bit Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12, Fedora 35 and later) and Vulkan, or Android 8.0 or newer with Vulkan. The Linux version hasn't been played on a real Linux PC with a graphics card yet, only in software. There's no Mac version. The USA and European discs are supported (the European disc in its five languages); the Japanese isn't. Playing with several controllers at once, and online play between two homes, haven't been tested by people yet.
 
 ### Playing online
 
