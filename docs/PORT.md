@@ -738,7 +738,8 @@ which skips the message box). The save block is built as
 Shift-JIS, the icon's frames and colours from the font (`save_icon_frames`), the slots, the flags and the sum. A save the PS1 game made,
 imported and exported again, is the same block to the byte. For the European game each slot gets its two extra option words as 0 and
 the frame rate 50, the flags word at 0x870 is 2 and the sum at 0x87C, and the header says one icon frame (0x11) as that game's does: a
-save the European game wrote (in RetroArch), imported and exported again for it, is the same block to the byte too.
+save the European game wrote (in RetroArch), imported and exported again for it, is the same block to the byte too. And the European game
+loads such a card, the port's own formatting and all, into the warp room.
 
 ## RecompLauncher
 
