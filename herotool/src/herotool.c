@@ -173,12 +173,17 @@ int main(int argc, char **argv) {
         p.name = name;
     }
     p.mod_name = p.mod_name != NULL ? p.mod_name : p.name;
-    /* its skeleton from its markers if it has them, else from its own rig */
+    /* its skeleton from its markers if it has them, else from its own rig, else from markers guessed, as the tool's window does */
     if (!kit_read(model, &m, why, sizeof(why)) || !kit_atlas(&m, why, sizeof(why))
-        || (markers != NULL ? !kit_markers(&m, markers, why, sizeof(why)) : !kit_map_rig(&m, why, sizeof(why)))) {
+        || (markers != NULL && !kit_markers(&m, markers, why, sizeof(why)))) {
         fprintf(stderr, "herotool: %s\n", why);
         kit_free(&m);
         return 1;
+    }
+    if (markers == NULL && !(m.skinned && kit_map_rig(&m, why, sizeof(why)))) {
+        fprintf(stderr, "herotool: %s: its markers guessed\n", why);
+        kit_guess_markers(&m);
+        markers = "";
     }
     if (markers != NULL) {
         kit_weigh(&m);

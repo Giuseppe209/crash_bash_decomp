@@ -75,7 +75,14 @@ static int covered(const KitModel *m, const Piece *p, const PackImage *im, int x
             q[j][1] = m->uv[tri[j]][1] * im->h;
         }
         d = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
+        /* one with no area (its corners all at one place in its texture, as a model of flat-coloured swatches has them, each corner
+         * at 0, 0): the texels at its corners, a texel's margin round them (its whole texture had come out black) */
         if (fabsf(d) < 1e-9f) {
+            for (j = 0; j < 3; j++) {
+                if (fabsf(q[j][0] - px) <= 1 && fabsf(q[j][1] - py) <= 1) {
+                    return 1;
+                }
+            }
             continue;
         }
         e = 1.0f / fmaxf(1.0f, sqrtf(fabsf(d)));

@@ -278,6 +278,10 @@ build/herotool/windows-clang/herotool import MODEL.glb --id ID --markers MARKERS
                                        [--height N] [--face-head SHARE] [--author NAME] [--adjust ADJUST.json]
 ```
 
+Without `--markers`, a model whose rig the tool doesn't know gets its markers guessed, as the window does (`kit_guess_markers`).
+A model whose corners are all at one place in a texture (flat-coloured swatches, each corner at 0, 0) takes the texels at its
+corners into the atlas (`covered` in `src/atlas.c`): it had come out all black.
+
 **The window**: `herotool` with no arguments, or a model alone (`herotool MODEL.glb`), opens it (`src/gui.cpp`, Dear ImGui on
 SDL3's renderer, the model drawn by a little software renderer of its own). On Windows it's a window program, with no console
 window (the user's word, 2026-11-23: "when it opens a command window opens with it can that not happen?"): started from a terminal

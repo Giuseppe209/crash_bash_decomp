@@ -678,6 +678,9 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: the hero tool's atlas was all black for a model of flat swatches with every texture corner at 0, 0 (a
+  Pinstripe model of the user's): a triangle with no area now takes the texels at its corners. The command line guesses markers for
+  a rig it doesn't know, as the window does. Checked with `playtest.mjs hero` (his pack, not committed); Bobby's pack is unchanged.
 - 2026-11-28: 1.6.0 published at the user's word: the European disc in its five languages, PS1 memory cards both ways, UNLIMITED,
   the Manic Panic crash. Packaged checks (build/port/rel160-*.sh): Windows modes 39, heroes, menu, mouse 6, controls 9, European
   modes 39 and online 27; Linux modes, heroes, menu, controls; Android modes, heroes; en/fr/de fingerprints alike, every step.
