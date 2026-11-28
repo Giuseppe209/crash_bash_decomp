@@ -411,12 +411,20 @@ CharCard CharCards[8 + EXTRA_CARDS_MAX] = {
 #define EXTRA_CARD_STEP 0x5A  /* from a card to the next across, as in the rows above */
 #define EXTRA_CARD_TURN 0xF00 /* round till he stands square to the screen as the others do, body and face: matched to Crash on the same stand */
 #define EXTRA_ROW_TITLE 0x46  /* how much lower the title and its band go with the third row there */
+#define EXTRA_ARROW_GAP 8     /* the row's arrows (more heroes that way): from its cards, and how wide one is, in the text's units */
+#define EXTRA_ARROW_W 0x26
 static PlaceRec CharSelectPlaceMore[sizeof(CharSelectPlace) / sizeof(CharSelectPlace[0]) + 2 * EXTRA_CARDS_MAX + 1];
 
-/* How many extra heroes' cards there are: the launcher's EXTRA HEROES is on, and their discs are in */
+/* How many extra heroes' cards there are on show: as many as there are heroes in the mods that are on, EXTRA_CARDS_MAX at most; with
+ * more, the row scrolls (extra_row_show) */
 static s32 extra_cards(void) {
-    return extra_heroes_cards(NULL);
+    s32 n = extra_heroes_total();
+
+    return n < EXTRA_CARDS_MAX ? n : EXTRA_CARDS_MAX;
 }
+
+/* The row's first hero on show (of all extra_heroes_total), and the hero on each card (EXTRA_) */
+static s32 ExtraFirst, ExtraOn[EXTRA_CARDS_MAX];
 
 static s32 is_extra_card(s32 card) {
     return card >= EXTRA_CARD && card < EXTRA_CARD + extra_cards();
@@ -424,9 +432,30 @@ static s32 is_extra_card(s32 card) {
 
 /* The extra hero on a card, or EXTRA_NONE */
 static s32 card_extra(s32 card) {
-    s32 heroes[EXTRA_CARDS_MAX], n = extra_heroes_cards(heroes);
+    return card >= EXTRA_CARD && card < EXTRA_CARD + extra_cards() ? ExtraOn[card - EXTRA_CARD] : EXTRA_NONE;
+}
 
-    return card >= EXTRA_CARD && card < EXTRA_CARD + n ? heroes[card - EXTRA_CARD] : EXTRA_NONE;
+/* The row from its first'th hero on: each card's hero (made if it isn't, extraheroes.c), its model on the stand and how it stands, and
+ * taken if a player has picked that hero, wherever the row was then (as the original cards are once picked) */
+static void extra_row_show(s32 first) {
+    s32 n = extra_cards(), i, p;
+
+    ExtraFirst = extra_heroes_select_show(first, ExtraOn);
+    for (i = 0; i < n; i++) {
+        CharCard *c = &CharCards[EXTRA_CARD + i];
+        s32 x = ExtraOn[i];
+
+        c->hero = (u8)extra_hero_prefer(x);
+        c->model = extra_hero_model(x);
+        c->anim = extra_hero_available(x) ? extra_hero_select_steps(x) : NULL;
+        c->target = extra_hero_select_scale(x);
+        c->flags = c->anim == NULL;
+        for (p = 0; p < ((GameState *)GameInfo)->players && p < 4; p++) {
+            if ((((TitlesObj *)&CharSelectors[p])->flags & 1) && extra_hero_of(p) == x && x != EXTRA_NONE) {
+                c->flags = 1;
+            }
+        }
+    }
 }
 
 static PlaceRec *char_select_place(void) {
@@ -475,6 +504,21 @@ static s32 card_step(s32 card, s32 move) {
 
     if (cards == 0) {
         return (card + move) & 7;
+    }
+    /* past the row's end, on to the heroes not on show, and from Rilla Roo's card or Crash's round to the row's first or last */
+    if (move == 1 && card == EXTRA_CARD + cards - 1 && ExtraFirst + cards < extra_heroes_total()) {
+        extra_row_show(ExtraFirst + 1);
+        return card;
+    }
+    if (move == -1 && card == EXTRA_CARD && ExtraFirst > 0) {
+        extra_row_show(ExtraFirst - 1);
+        return card;
+    }
+    if (move == 1 && card == EXTRA_CARD - 1 && ExtraFirst != 0) {
+        extra_row_show(0);
+    }
+    if (move == -1 && card == 0 && ExtraFirst + cards < extra_heroes_total()) {
+        extra_row_show(extra_heroes_total() - cards);
     }
     if (move == 1 || move == -1) {
         return (card + move + all) % all;
@@ -1834,6 +1878,20 @@ void UpdateCharSelector(TitlesSlot *slot) {
         for (c = 0; c < 8 + extra_cards(); c++) {
             menu_mouse_row(c, CharCards[c].x, CharCards[c].y, CharCards[c].x + 0x56, CharCards[c].y + 0x56, 0);
         }
+        /* the third row's arrows, when they're there (CharSelectRender): left and right, which go on along it past its end */
+        if (extra_cards() > 0 && extra_heroes_total() > extra_cards()) {
+            s32 y0 = CharCards[EXTRA_CARD].y, left = CharCards[EXTRA_CARD].x - EXTRA_ARROW_GAP - EXTRA_ARROW_W;
+            s32 right = CharCards[EXTRA_CARD + extra_cards() - 1].x + 0x56 + EXTRA_ARROW_GAP;
+
+            if (ExtraFirst > 0) {
+                menu_mouse_row(-1, left, y0, left + EXTRA_ARROW_W, y0 + 0x56, 0);
+                menu_mouse_press(0x80, 0x80);
+            }
+            if (ExtraFirst + extra_cards() < extra_heroes_total()) {
+                menu_mouse_row(-1, right, y0, right + EXTRA_ARROW_W, y0 + 0x56, 0);
+                menu_mouse_press(0x20, 0x20);
+            }
+        }
     }
     if ((o->flags2 < ((GameState *)GameInfo)->players && (O69PAD[o->flags2].pressed & 0x4000) && still) || o->flags3 != 0) {
         GetEngineSlot(0)->sub[20].flags &= 0xFFFF7FFF;
@@ -1925,26 +1983,23 @@ void CharSelectInit(void) {
     /* PC: the extra heroes' cards, when there are any: each its frame and portrait, its hero's model on the stand and how it stands */
     {
         const subengine *portraits[EXTRA_CARDS_MAX];
-        s32 heroes[EXTRA_CARDS_MAX], n = extra_heroes_cards(heroes);
+        s32 n = extra_cards();
 
         for (i = 0; i < EXTRA_CARDS_MAX; i++) {
             CharCards[EXTRA_CARD + i].flags = 1;
+            ExtraOn[i] = EXTRA_NONE;
         }
         if (char_select_place() == CharSelectPlace) {
             n = 0;
         }
         for (i = 0; i < n; i++) {
-            CharCard *c = &CharCards[EXTRA_CARD + i];
-
-            c->sub = (u8 *)&eng->sub[27 + 2 * i];
-            c->hero = (u8)extra_hero_prefer(heroes[i]);
-            c->model = extra_hero_model(heroes[i]);
-            c->anim = extra_hero_select_steps(heroes[i]);
-            c->target = extra_hero_select_scale(heroes[i]);
-            c->flags = c->anim == NULL;
+            CharCards[EXTRA_CARD + i].sub = (u8 *)&eng->sub[27 + 2 * i];
             portraits[i] = &eng->sub[26 + 2 * i];
         }
-        extra_heroes_select_enter(portraits, heroes, n);
+        extra_heroes_select_enter(portraits, n);
+        if (n > 0) {
+            extra_row_show(0);
+        }
     }
     ShuffleCharSelectors();
 }
@@ -2103,6 +2158,20 @@ void CharSelectRender(void) {
     gfx_set_viewport(&TitlesMenuView, &CharSelectCamera);
     RenderState.modelDp = ScreenFade.amount;
     eng_render_subs(GetEngineSlot(2));
+    /* PC: with more extra heroes than the third row shows, an arrow at its end each way there are more (extra_row_show), in the menus'
+     * own colours; and each a button for the mouse, which presses that way (card_step) */
+    {
+        s32 cards = extra_cards(), y = CharCards[EXTRA_CARD].y + 0x18;
+
+        if (cards > 0 && char_select_place() != CharSelectPlace && extra_heroes_total() > cards) {
+            if (ExtraFirst > 0) {
+                DrawSysTextScaled(CharCards[EXTRA_CARD].x - EXTRA_ARROW_GAP - EXTRA_ARROW_W, y, "<", 0xD0FF, 2, 1);
+            }
+            if (ExtraFirst + cards < extra_heroes_total()) {
+                DrawSysTextScaled(CharCards[EXTRA_CARD + cards - 1].x + 0x56 + EXTRA_ARROW_GAP, y, ">", 0xD0FF, 2, 1);
+            }
+        }
+    }
 }
 
 s8 adventure_mode_head(s32 a0) {

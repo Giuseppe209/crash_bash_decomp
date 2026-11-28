@@ -22,6 +22,7 @@
 
 void archive_replace(int entry, unsigned char *bytes, int size);
 unsigned char *archive_own_file(int entry, int *size);
+void archive_lay_out(void);
 void SDL_free(void *mem);
 
 /* The heroes, from bash/herolist.h's list: each one's HeroDef, by its EXTRA_ number. Each kind of each has its archive entries and bank
@@ -2527,8 +2528,34 @@ void bonus_heroes_forget(s32 extra) {
     extra_hero_forget_pictures(extra);
 }
 
+/* A hero made, if it isn't, and its models' files into its archive entries (none for a kind it hasn't, or a slot with no hero) */
+static void hero_files(s32 x) {
+    s32 k;
+
+    if (!Tried[x]) {
+        make_hero(x);
+    }
+    for (k = 0; k < NUM_KINDS; k++) {
+        u8 *tex, *mdl;
+
+        if (!Have[x] || Made[x].mdl[k] == NULL || (tex = malloc((size_t)Made[x].tex_size[k])) == NULL) {
+            archive_replace(BONUS_TEX(x, k), NULL, 0);
+            archive_replace(BONUS_MDL(x, k), NULL, 0);
+            continue;
+        }
+        if ((mdl = malloc((size_t)Made[x].mdl_size[k])) == NULL) {
+            free(tex);
+            continue;
+        }
+        memcpy(tex, Made[x].tex[k], (size_t)Made[x].tex_size[k]);
+        memcpy(mdl, Made[x].mdl[k], (size_t)Made[x].mdl_size[k]);
+        archive_replace(BONUS_TEX(x, k), tex, Made[x].tex_size[k]);
+        archive_replace(BONUS_MDL(x, k), mdl, Made[x].mdl_size[k]);
+    }
+}
+
 void bonus_heroes_files(void) {
-    s32 x, k;
+    s32 x;
 
     if (!extra_heroes_on()) {
         return;
@@ -2536,25 +2563,18 @@ void bonus_heroes_files(void) {
     /* the packs' heroes into their slots, the mods that are on being what they are now */
     pack_heroes_scan();
     for (x = EXTRA_NONE + 1; x < NUM_EXTRA; x++) {
-        if (!Tried[x]) {
-            make_hero(x);
-        }
-        for (k = 0; Have[x] && k < NUM_KINDS; k++) {
-            u8 *tex, *mdl;
-
-            if (Made[x].mdl[k] == NULL || (tex = malloc((size_t)Made[x].tex_size[k])) == NULL) {
-                continue;
-            }
-            if ((mdl = malloc((size_t)Made[x].mdl_size[k])) == NULL) {
-                free(tex);
-                continue;
-            }
-            memcpy(tex, Made[x].tex[k], (size_t)Made[x].tex_size[k]);
-            memcpy(mdl, Made[x].mdl[k], (size_t)Made[x].mdl_size[k]);
-            archive_replace(BONUS_TEX(x, k), tex, Made[x].tex_size[k]);
-            archive_replace(BONUS_MDL(x, k), mdl, Made[x].mdl_size[k]);
-        }
+        hero_files(x);
     }
+}
+
+void bonus_heroes_make_one(s32 extra) {
+    if (extra <= EXTRA_NONE || extra >= NUM_EXTRA) {
+        return;
+    }
+    hero_files(extra);
+    /* where every file is now: only those after its own move, and a load reads where its file is as it starts (the archive's read
+       whole as it's asked for, so none is part way through) */
+    archive_lay_out();
 }
 
 s32 bonus_heroes_have(s32 extra) {

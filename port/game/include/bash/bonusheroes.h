@@ -28,6 +28,16 @@ void bonus_heroes_forget(s32 extra);
 /* The heroes of the mods that are on (main/packheroes.c, docs/HERO_PACKS.md) into the pack slots (EXTRA_PACK1 on), each made from
  * its pack as bonus_heroes_files makes it: done again each time it's called, and a slot whose pack changed made again. */
 void pack_heroes_scan(void);
+/* How many heroes the mods that are on have (EXTRA_HEROES_MAX at most; online, those every machine has), each by its place in their
+ * list. And the place of the hero in a slot (EXTRA_PACK1 on), or -1. */
+s32 pack_heroes_count(void);
+s32 pack_heroes_index(s32 extra);
+/* Hero i in a slot, made: the slot it's in, or else one of those not in keep (nkeep of them, EXTRA_ numbers), its hero let go and this
+ * one made in its place (a pause while it's made, about a tenth of a second); its EXTRA_ number, or EXTRA_NONE if every slot's kept or
+ * its pack isn't right. */
+s32 pack_heroes_take(s32 i, const s32 *keep, s32 nkeep);
+/* One hero made into its slot's archive entries, as bonus_heroes_files does each: for a slot given a hero as the game goes */
+void bonus_heroes_make_one(s32 extra);
 
 /* What's made written to FOLDER/<hero id>_<KIND>.hpv as it's made, for the hero tool's preview (--dump-hero; docs/HERO_PACKS.md, The
  * preview): every model of every kind, its faces, images and every frame, as herotool/src/preview.c reads them. */

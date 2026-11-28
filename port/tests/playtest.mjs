@@ -674,6 +674,24 @@ async function heroes(args) {
 
 /* The repo's own mods with hero packs in them (port/mods/<mod>/heroes/<id>/hero.json): their heroes' ids, and the arguments that turn
    those mods on for a run */
+/* A mods folder of more hero packs than the character select's third row shows: Bobby's mod, and a mod of 11 more of him, each a pack of
+   its own (bob01 to bob11, named so), into dir/many-mods (beside a test's own folder, which it empties as it starts); the arguments
+   that put them on */
+function many_packs(dir) {
+    const mods = path.join(dir, 'many-mods'), bobby = path.join(ROOT, 'port/mods/bobby');
+
+    fs.rmSync(mods, { recursive: true, force: true });
+    fs.cpSync(bobby, path.join(mods, 'bobby'), { recursive: true });
+    for (let i = 1; i <= 11; i++) {
+        const id = `bob${String(i).padStart(2, '0')}`, to = path.join(mods, 'many', 'heroes', id), json = path.join(to, 'hero.json');
+
+        fs.cpSync(path.join(bobby, 'heroes', 'bobby'), to, { recursive: true });
+        fs.writeFileSync(json, fs.readFileSync(json, 'utf8').replace(/"name":\s*"[^"]*"/, `"name": "${id.toUpperCase()}"`));
+    }
+    fs.writeFileSync(path.join(mods, 'many', 'mod.json'), '{ "name": "Many", "author": "test", "version": "1.0", "description": "test heroes" }\n');
+    return ['--mods-dir', path.relative(ROOT, mods).replaceAll('\\', '/'), '--mod', 'bobby', '--mod', 'many'];
+}
+
 function pack_mods() {
     const mods = path.join(ROOT, 'port/mods'), ids = [], on = [];
 
@@ -1236,6 +1254,13 @@ async function online(args) {
         /* hero packs, a lot of their own */
         { name: `a hero pack every machine has is played (${pack})`, machines: 2, lot: 'heroes', all: [...packs.args, '--extra-hero', '0', pack], host: ['--net-record', rel('pack.txt')], want: 'pack' },
         { name: 'a hero pack a joiner hasn\'t isn\'t played', machines: 2, lot: 'heroes', per: { 0: [...packs.args, '--extra-heroes'] }, want: 'no pack' },
+        /* more hero packs than the character select's third row shows: the host scrolls it to its end, each machine making the packs
+           that come into it as they come, and the games stay the same */
+        { name: 'many hero packs, the row scrolled', machines: 2, lot: 'heroes', all: many_packs(OUT), want: 'scrolled', presses: m => [
+            ...(m === 0 ? [...press(170, DOWN), ...press(230, CROSS), ...press(290, '10'), ...press(350, CROSS), ...press(470, DOWN), ...press(500, DOWN),
+                ...Array.from({ length: 16 }, (_, i) => press(540 + i * 20, '20')).flat()] : []),
+            ...[1040, 1160, 1420, 1720, 1820, 2120, 2220, 2320, 2570].flatMap(v => press(v, CROSS)),
+            '--macro', '2670', ONLINE_MACROS[m], '--macro-until', '6900'] },
     ];
     const press = (v, b) => ['--press', String(v), b];
     /* the launcher's presses: ONLINE, then HOST GAME and in time START; or JOIN GAME and the first game found, or down to ADDRESS
@@ -1400,6 +1425,12 @@ async function online(args) {
             wrong = !said(0, /^online: 1 hero pack played$/m) ? 'the host didn\'t play the pack'
                 : made.some(x => !x) ? `not made on machine ${made.indexOf(false) + 1}`
                 : played.some(x => !x) ? `player 1 isn't ${pack} on machine ${played.indexOf(false) + 1}` : null;
+        }
+        if (wrong == null && c.want === 'scrolled') {
+            const shown = runs.map(r => [...r.text.matchAll(/^extra heroes: on show from .*$/gm)].map(x => x[0]).join('\n'));
+
+            wrong = !runs.every(r => /^extra heroes: on show from 9 of 12:/m.test(r.text)) ? 'the row never reached its end on every machine'
+                : shown.some(s => s !== shown[0]) ? 'the machines showed different heroes as it scrolled' : null;
         }
         if (wrong == null && c.want === 'no pack') {
             wrong = !said(0, new RegExp(`^online: ${pack} isn't played: machine 2 hasn't its pack`, 'm')) ? 'the host didn\'t say the joiner hasn\'t it'

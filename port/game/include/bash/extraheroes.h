@@ -30,9 +30,9 @@ s32 extra_hero_named(const char *id);
 s32 extra_hero_available(s32 extra);
 /* The original hero it would rather borrow, if nobody's playing that one (HeroDef.prefer). */
 s32 extra_hero_prefer(s32 extra);
-/* The extra heroes with a card in the character select, in bash/herolist.h's order, into heroes (if not NULL), EXTRA_CARDS_MAX at
- * most; how many. None unless the launcher has them on. */
-s32 extra_heroes_cards(s32 *heroes);
+/* How many extra heroes there are, each with a card in the character select's third row (EXTRA_HEROES_MAX at most; none unless the
+ * launcher has them on). */
+s32 extra_heroes_total(void);
 
 /* Once the heroes are known, before their models load: each extra hero's base, and the models with theirs in their bases' places. */
 void extra_heroes_assign(void);
@@ -72,9 +72,12 @@ s32 extra_hero_anim_key(const obj_dbase *db, s32 key);
 /* The panel's face of an extra hero's base (DB_Interface's image index, w x h texels), as the extra hero's own; NULL for any other. */
 const struct GfxTex *extra_hero_face(s32 index, s32 w, s32 h);
 
-/* The character select (titles.c): each of the n heroes' cards has its portrait in portraits[i], and its model loads, while the select's
- * up; what a pick plays on its stand; and its portrait as the subengine that shows it is drawn (draw.c), NULL for any other. */
-void extra_heroes_select_enter(const subengine *const *portraits, const s32 *heroes, s32 n);
+/* The character select (titles.c): its third row's n cards (EXTRA_CARDS_MAX at most), each with its portrait in portraits[i]; then the
+ * heroes on them, from the first'th on (kept in the row: the first it shows, returned), into heroes: each made in a slot if it isn't (a
+ * hero a player has keeps its own), and its model loading for its stand, a card's that goes let go unless a player has it. What a pick
+ * plays on its stand; and its portrait as the subengine that shows it is drawn (draw.c), NULL for any other. */
+void extra_heroes_select_enter(const subengine *const *portraits, s32 n);
+s32 extra_heroes_select_show(s32 first, s32 *heroes);
 void extra_heroes_select_leave(void);
 void *extra_hero_select_steps(s32 extra);
 s32 extra_hero_select_scale(s32 extra);

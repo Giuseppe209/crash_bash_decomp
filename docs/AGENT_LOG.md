@@ -678,6 +678,9 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: hero packs up to 100 (the user's word): the select's third row scrolls past its end, with arrows (mouse buttons too).
+  Heroes are made only when they come into the row or are picked, into eight slots (four on show, four the players have); a make is
+  about 0.13 s and a few MB, so 100 at the start was out. `online --heroes` has a case with 12 packs scrolled to the end online.
 - 2026-11-29: the hero tool's atlas was all black for a model of flat swatches with every texture corner at 0, 0 (a
   Pinstripe model of the user's): a triangle with no area now takes the texels at its corners. The command line guesses markers for
   a rig it doesn't know, as the window does. Checked with `playtest.mjs hero` (his pack, not committed); Bobby's pack is unchanged.

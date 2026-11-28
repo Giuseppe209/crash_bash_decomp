@@ -145,6 +145,18 @@ s32 extra_hero_named(const char *id) {
             return x;
         }
     }
+    /* one not made yet: into a slot of its own, keeping those the players have */
+    for (x = 0; x < pack_heroes_count(); x++) {
+        if (strcmp(mods_hero_id(x), id) == 0) {
+            s32 keep[8], i;
+
+            for (i = 0; i < 4; i++) {
+                keep[i] = PlayerExtra[i];
+                keep[4 + i] = settings()->test_extra[i];
+            }
+            return pack_heroes_take(x, keep, 8);
+        }
+    }
     return EXTRA_NONE;
 }
 
@@ -157,18 +169,8 @@ s32 extra_hero_prefer(s32 extra) {
     return extra > EXTRA_NONE && extra < NUM_EXTRA && HeroDefs[extra] != NULL ? HeroDefs[extra]->prefer : 0;
 }
 
-s32 extra_heroes_cards(s32 *heroes) {
-    s32 x, n = 0;
-
-    for (x = EXTRA_NONE + 1; x < NUM_EXTRA && n < EXTRA_CARDS_MAX && extra_heroes_on(); x++) {
-        if (extra_hero_available(x)) {
-            if (heroes != NULL) {
-                heroes[n] = x;
-            }
-            n++;
-        }
-    }
-    return n;
+s32 extra_heroes_total(void) {
+    return extra_heroes_on() ? pack_heroes_count() : 0;
 }
 
 /* Its model on foot's bank, and its file (to free): what its face and portrait are drawn from */
@@ -1506,7 +1508,8 @@ const GfxTex *extra_hero_face(s32 index, s32 w, s32 h) {
 
 static const subengine *SelectPortrait[EXTRA_CARDS_MAX]; /* each card's portrait, while the select's up */
 static s32 SelectHero[EXTRA_CARDS_MAX], SelectCards;
-static s32 SelectBank[EXTRA_CARDS_MAX], SelectBanks;      /* the models loaded for their stands, while the select's up */
+/* the models loaded for their stands, while the select's up: the cards' on show, and those the players have picked */
+static s32 SelectBank[EXTRA_PACKS], SelectBankHero[EXTRA_PACKS], SelectBanks;
 OVL_KEEP
 static u32 *Portrait[NUM_EXTRA];
 static s32 PortraitW[NUM_EXTRA], PortraitH[NUM_EXTRA];
@@ -1518,22 +1521,102 @@ static uint64_t portrait_key(s32 extra) {
     return 0x504F525452414954ULL + ((uint64_t)foot_bank(extra) << 20);
 }
 
-void extra_heroes_select_enter(const subengine *const *portraits, const s32 *heroes, s32 n) {
+void extra_heroes_select_enter(const subengine *const *portraits, s32 n) {
     s32 i;
 
     SelectCards = 0;
     for (i = 0; portraits != NULL && i < n && i < EXTRA_CARDS_MAX; i++) {
         SelectPortrait[SelectCards] = portraits[i];
-        SelectHero[SelectCards++] = heroes[i];
-        if (extra_heroes_on()) {
-            obj_dbase *db = &HeroModelBank[foot_bank(heroes[i])];
+        SelectHero[SelectCards++] = EXTRA_NONE;
+    }
+}
 
-            if (db->data == NULL && db->load == 0 && SelectBanks < EXTRA_CARDS_MAX) {
+/* Whether a hero's wanted where it is: a player's (picked, or a test run's), or on show */
+static s32 wanted(s32 x, s32 shown) {
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        if (PlayerExtra[i] == x || settings()->test_extra[i] == x) {
+            return 1;
+        }
+    }
+    for (i = 0; i < shown; i++) {
+        if (SelectHero[i] == x) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+s32 extra_heroes_select_show(s32 first, s32 *heroes) {
+    s32 total = extra_heroes_total(), keep[EXTRA_PACKS + 8], nkeep, i, b;
+
+    if (!extra_heroes_on()) {
+        return 0;
+    }
+    first = first < 0 ? 0 : first > total - SelectCards ? total - SelectCards : first;
+    first = first < 0 ? 0 : first;
+    /* the cards that go: their models let go, unless a player has them */
+    for (i = 0; i < SelectCards; i++) {
+        s32 at = pack_heroes_index(SelectHero[i]);
+
+        if (at < first || at >= first + SelectCards) {
+            SelectHero[i] = EXTRA_NONE;
+        }
+    }
+    for (b = 0; b < SelectBanks;) {
+        if (!wanted(SelectBankHero[b], SelectCards)) {
+            dbase_release(&HeroModelBank[SelectBank[b]]);
+            SelectBank[b] = SelectBank[--SelectBanks];
+            SelectBankHero[b] = SelectBankHero[SelectBanks];
+        } else {
+            b++;
+        }
+    }
+    /* and those that come, each in a slot nobody wants (made, if it isn't), their models loading */
+    for (i = 0; i < SelectCards; i++) {
+        s32 x, at;
+
+        for (nkeep = 0, b = 0; b < 4; b++) {
+            keep[nkeep++] = PlayerExtra[b];
+            keep[nkeep++] = settings()->test_extra[b];
+        }
+        for (b = 0; b < SelectCards; b++) {
+            keep[nkeep++] = SelectHero[b];
+        }
+        for (b = 0; b < SelectBanks; b++) {
+            keep[nkeep++] = SelectBankHero[b];
+        }
+        /* where it is in the row: each card's hero is the first'th on, whichever card had it */
+        for (at = first + i, b = 0; b < SelectCards && pack_heroes_index(SelectHero[b]) != at; b++) {
+        }
+        x = b < SelectCards ? SelectHero[b] : pack_heroes_take(at, keep, nkeep);
+        if (b < SelectCards && b != i) {
+            SelectHero[b] = SelectHero[i];
+        }
+        SelectHero[i] = x;
+        if (x != EXTRA_NONE && bonus_heroes_have(x)) {
+            obj_dbase *db = &HeroModelBank[foot_bank(x)];
+
+            for (b = 0; b < SelectBanks && SelectBankHero[b] != x; b++) {
+            }
+            if (b == SelectBanks && db->data == NULL && db->load == 0 && SelectBanks < EXTRA_PACKS) {
                 dbase_asload_with_anims(db, NULL);
-                SelectBank[SelectBanks++] = foot_bank(heroes[i]);
+                SelectBank[SelectBanks] = foot_bank(x);
+                SelectBankHero[SelectBanks++] = x;
             }
         }
     }
+    /* for the log, which the select's checks read (port/tests/playtest.mjs) */
+    printf("extra heroes: on show from %d of %d:", first + 1, total);
+    for (i = 0; i < SelectCards; i++) {
+        printf(" %s", SelectHero[i] != EXTRA_NONE && HeroDefs[SelectHero[i]] != NULL ? HeroDefs[SelectHero[i]]->id : "-");
+        if (heroes != NULL) {
+            heroes[i] = SelectHero[i];
+        }
+    }
+    printf("\n");
+    return first;
 }
 
 void extra_heroes_select_leave(void) {

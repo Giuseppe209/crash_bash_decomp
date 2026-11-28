@@ -88,7 +88,12 @@ static s32 make_pack1(HeroMade *out) { return make_pack(0, out); }
 static s32 make_pack2(HeroMade *out) { return make_pack(1, out); }
 static s32 make_pack3(HeroMade *out) { return make_pack(2, out); }
 static s32 make_pack4(HeroMade *out) { return make_pack(3, out); }
-static s32 (*const PackMakes[EXTRA_PACKS])(HeroMade *) = { make_pack1, make_pack2, make_pack3, make_pack4 };
+static s32 make_pack5(HeroMade *out) { return make_pack(4, out); }
+static s32 make_pack6(HeroMade *out) { return make_pack(5, out); }
+static s32 make_pack7(HeroMade *out) { return make_pack(6, out); }
+static s32 make_pack8(HeroMade *out) { return make_pack(7, out); }
+static s32 (*const PackMakes[EXTRA_PACKS])(HeroMade *) = { make_pack1, make_pack2, make_pack3, make_pack4,
+                                                           make_pack5, make_pack6, make_pack7, make_pack8 };
 
 static u32 fnv(u32 h, const void *p, size_t n) {
     const u8 *b = p;
@@ -183,68 +188,127 @@ static void slot_def(PackSlot *s, s32 slot) {
     d->make = PackMakes[slot];
 }
 
-void pack_heroes_scan(void) {
-    s32 n = mods_heroes_count(), slot, k;
+/* A slot given the mods' hero i (its place in their list, mods_hero_id), or emptied (-1): as it was if that's the pack it has, else
+ * what was made of it let go and its hero.json read in; whether it changed (to be made, bonusheroes.c) */
+static s32 slot_put(s32 slot, s32 i) {
+    PackSlot *s = &Slots[slot];
+    s32 x = EXTRA_PACK1 + slot, k;
+    u8 *json = NULL, *glb = NULL;
+    size_t json_size = 0, glb_size = 0;
+    u32 sig = 0;
+    char problem[64];
 
-    for (slot = 0; slot < EXTRA_PACKS; slot++) {
-        PackSlot *s = &Slots[slot];
-        s32 x = EXTRA_PACK1 + slot;
-        u8 *json = NULL, *glb = NULL;
-        size_t json_size = 0, glb_size = 0;
-        u32 sig = 0;
-        char problem[64];
+    if (i >= 0) {
+        const char *mod = mods_hero_mod(i), *id = mods_hero_id(i);
 
-        if (slot < n) {
-            const char *mod = mods_hero_mod(slot), *id = mods_hero_id(slot);
-
-            json = mods_hero_file(slot, "hero.json", PACK_JSON_BYTES, &json_size);
-            glb = mods_hero_file(slot, "hero.glb", PACK_GLB_BYTES, &glb_size);
-            sig = fnv(2166136261u, mod, strlen(mod) + 1);
-            sig = fnv(sig, id, strlen(id) + 1);
-            sig = json != NULL ? fnv(sig, json, json_size) : sig;
-            sig = glb != NULL ? fnv(fnv(sig, &glb_size, sizeof(glb_size)), glb, glb_size < 65536 ? glb_size : 65536) : sig;
-        }
-        free(glb);
-        if (sig == s->sig && (sig == 0 || HeroDefs[x] != NULL)) {
-            free(json);
-            continue;
-        }
-        bonus_heroes_forget(x);
-        HeroDefs[x] = NULL;
-        free(s->card);
-        for (k = 0; k < PACK_VOICE_JOBS; k++) {
-            free(s->sound[k]);
-        }
-        memset(s, 0, sizeof(*s));
-        s->sig = sig;
-        if (slot >= n) {
-            free(json);
-            continue;
-        }
-        if (json == NULL || !pack_info_read((const char *)json, json_size, &s->info, problem, sizeof(problem))) {
-            printf("hero packs: %s, in %s: %s\n", mods_hero_id(slot), mods_hero_mod(slot), json == NULL ? "NO HERO.JSON" : problem);
-            free(json);
-            continue;
-        }
-        free(json);
-        /* its folder's name is its id, whatever hero.json says */
-        snprintf(s->info.id, sizeof(s->info.id), "%s", mods_hero_id(slot));
-        s->index = slot;
-        for (k = 0; k < PACK_VOICE_JOBS; k++) {
-            char file[32];
-            size_t bytes;
-            u8 *wav;
-
-            snprintf(file, sizeof(file), "voice_%s.wav", PackVoiceJobs[k]);
-            if ((wav = mods_hero_file(slot, file, PACK_WAV_BYTES, &bytes)) != NULL) {
-                s->has_job[k] = 1;
-                free(wav);
-            }
-        }
-        slot_def(s, slot);
-        HeroDefs[x] = &s->def;
-        printf("hero packs: %s (%s), in %s, in slot %d\n", s->info.id, s->info.name, mods_hero_mod(slot), slot + 1);
+        json = mods_hero_file(i, "hero.json", PACK_JSON_BYTES, &json_size);
+        glb = mods_hero_file(i, "hero.glb", PACK_GLB_BYTES, &glb_size);
+        sig = fnv(2166136261u, mod, strlen(mod) + 1);
+        sig = fnv(sig, id, strlen(id) + 1);
+        sig = json != NULL ? fnv(sig, json, json_size) : sig;
+        sig = glb != NULL ? fnv(fnv(sig, &glb_size, sizeof(glb_size)), glb, glb_size < 65536 ? glb_size : 65536) : sig;
     }
+    free(glb);
+    if (sig == s->sig && (sig == 0 || HeroDefs[x] != NULL)) {
+        free(json);
+        s->index = i;
+        return 0;
+    }
+    bonus_heroes_forget(x);
+    HeroDefs[x] = NULL;
+    free(s->card);
+    for (k = 0; k < PACK_VOICE_JOBS; k++) {
+        free(s->sound[k]);
+    }
+    memset(s, 0, sizeof(*s));
+    s->sig = sig;
+    s->index = -1;
+    if (i < 0) {
+        free(json);
+        return 1;
+    }
+    if (json == NULL || !pack_info_read((const char *)json, json_size, &s->info, problem, sizeof(problem))) {
+        printf("hero packs: %s, in %s: %s\n", mods_hero_id(i), mods_hero_mod(i), json == NULL ? "NO HERO.JSON" : problem);
+        free(json);
+        return 1;
+    }
+    free(json);
+    /* its folder's name is its id, whatever hero.json says */
+    snprintf(s->info.id, sizeof(s->info.id), "%s", mods_hero_id(i));
+    s->index = i;
+    for (k = 0; k < PACK_VOICE_JOBS; k++) {
+        char file[32];
+        size_t bytes;
+        u8 *wav;
+
+        snprintf(file, sizeof(file), "voice_%s.wav", PackVoiceJobs[k]);
+        if ((wav = mods_hero_file(i, file, PACK_WAV_BYTES, &bytes)) != NULL) {
+            s->has_job[k] = 1;
+            free(wav);
+        }
+    }
+    slot_def(s, slot);
+    HeroDefs[x] = &s->def;
+    printf("hero packs: %s (%s), in %s, in slot %d\n", s->info.id, s->info.name, mods_hero_mod(i), slot + 1);
+    return 1;
+}
+
+void pack_heroes_scan(void) {
+    s32 n = pack_heroes_count(), slot;
+
+    /* the first heroes in the first slots, as many as the select shows at once; the others' slots keep theirs, if they're still there,
+       and the rest wait till they're wanted (pack_heroes_take) */
+    for (slot = 0; slot < EXTRA_PACKS; slot++) {
+        s32 had = Slots[slot].index, first = n < EXTRA_CARDS_MAX ? n : EXTRA_CARDS_MAX;
+
+        slot_put(slot, slot < first ? slot : had >= first && had < n && HeroDefs[EXTRA_PACK1 + slot] != NULL ? had : -1);
+    }
+}
+
+s32 pack_heroes_count(void) {
+    s32 n = mods_heroes_count();
+
+    return n < EXTRA_HEROES_MAX ? n : EXTRA_HEROES_MAX;
+}
+
+s32 pack_heroes_index(s32 extra) {
+    return extra >= EXTRA_PACK1 && extra < EXTRA_PACK1 + EXTRA_PACKS && HeroDefs[extra] != NULL ? Slots[extra - EXTRA_PACK1].index : -1;
+}
+
+s32 pack_heroes_take(s32 i, const s32 *keep, s32 nkeep) {
+    s32 slot, k, free_slot = -1;
+
+    if (i < 0 || i >= pack_heroes_count()) {
+        return EXTRA_NONE;
+    }
+    for (slot = 0; slot < EXTRA_PACKS; slot++) {
+        if (Slots[slot].index == i && HeroDefs[EXTRA_PACK1 + slot] != NULL) {
+            return EXTRA_PACK1 + slot;
+        }
+    }
+    /* a slot nobody needs: empty first, else the first one that isn't kept */
+    for (slot = 0; slot < EXTRA_PACKS; slot++) {
+        for (k = 0; k < nkeep && keep[k] != EXTRA_PACK1 + slot; k++) {
+        }
+        if (k < nkeep) {
+            continue;
+        }
+        if (HeroDefs[EXTRA_PACK1 + slot] == NULL) {
+            free_slot = slot;
+            break;
+        }
+        free_slot = free_slot < 0 ? slot : free_slot;
+    }
+    if (free_slot < 0) {
+        printf("hero packs: no slot for %s: all %d are wanted\n", mods_hero_id(i), EXTRA_PACKS);
+        return EXTRA_NONE;
+    }
+    slot_put(free_slot, i);
+    if (HeroDefs[EXTRA_PACK1 + free_slot] == NULL) {
+        return EXTRA_NONE;
+    }
+    bonus_heroes_make_one(EXTRA_PACK1 + free_slot);
+    return EXTRA_PACK1 + free_slot;
 }
 
 /* --- its textures, as the game's images: 8 bits a texel, a palette of 256 with 0 clear --- */

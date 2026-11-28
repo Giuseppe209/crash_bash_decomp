@@ -62,7 +62,7 @@ typedef int SOCKET;
 #define PROTOCOL 3
 #define MACHINES 4
 #define PADS 4
-#define HEROES_SAID 16 /* a joiner's hero packs it says it has, at most */
+#define HEROES_SAID 100 /* a joiner's hero packs it says it has, at most (its join, 8 bytes each, fits a packet) */
 #define ABOUT_MOST 250 /* a machine in a line, for the others' logs (host_about), at most */
 #define HEROES MODS_HEROES_ONLY /* and the most a game plays */
 #define PAD_BYTES 7 /* what's there, the buttons, the sticks */
