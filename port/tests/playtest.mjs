@@ -44,7 +44,11 @@
  *   node port/tests/playtest.mjs achievements
  *       Recomp Achievements (docs/PORT.md, Achievements), with this as RecompLauncher's side of the channel: every event from an Adventure
  *       with everything won, and its "now playing" line; Casual with the cheat menu on; and the same game, by its fingerprint, with the
- *       launcher there as without. About half a minute.
+ *       launcher there as without; no events at all with save states on. About half a minute.
+ *   node port/tests/playtest.mjs savestates
+ *       Save states (docs/PORT.md, Save states): F1 part way into six kinds of level, two bosses and an Adventure challenge, F2 twice
+ *       later, and after each load the game plays on step for step as after the save, by its fingerprint; F2 before any F1, and both
+ *       keys in the menus, only say so. About half a minute.
  *   node port/tests/playtest.mjs pads
  *       Couch play, with pretend controllers: the launcher's players screen, Battle, Adventure and Tournament offering as many players as
  *       there are controllers, each choosing its own hero, and controllers pulled out and plugged in without anyone else's player changing.
@@ -1007,6 +1011,8 @@ async function identical(args) {
         /* what changes the game: the host's, online */
         { name: 'the cheat menu on', args: ['--turbo', '--cheat-menu', ...presses], want: 'said' },
         { name: 'loading skipped', args: ['--turbo', '--skip-loading', ...presses], want: 'said' },
+        /* a cheat of a machine's own, which only changes the game when its keys are pressed, and never online (platform/savestate.c) */
+        { name: 'save states on, not used', args: ['--turbo', '--save-states', ...presses] },
         /* and why the sound's mixed by the game's clock */
         { name: 'sound mixed by the sound device, as offline', args: ['--sound', ...presses], device_sound: true, want: 'said' },
     ];
@@ -1234,6 +1240,8 @@ async function online(args) {
         { name: 'two machines, packets late and lost', machines: 2, all: late, host: ['--net-delay', '30', '--net-record', rel('late.txt')] },
         { name: 'four machines, packets late and lost', machines: 4, all: late, host: ['--net-delay', '30'] },
         { name: 'a machine that disagrees is caught', machines: 2, per: { 1: ['--net-differ', '600'] }, want: 'differs' },
+        /* save states on, on both, and F1 and F2 pressed in the round: online they do nothing (platform/savestate.c) */
+        { name: 'save states on, F1 and F2 pressed: nothing', machines: 2, all: ['--save-states', '--key-press', '3000', 'F1', '--key-press', '4000', 'F2'], want: 'no save states' },
         { name: 'in real time, packets late and lost', machines: 2, real: true, all: ['--net-lag', '30', '--net-loss', '5'] },
         { name: 'in real time, a machine vanishes', machines: 3, real: true, per: { 2: ['--net-vanish', '800'] }, host: ['--net-patience', '1500', '--shot', '2300', rel('vanished.png')], want: 'vanishes' },
         { name: 'in real time, a machine stalls and is back', machines: 3, real: true, per: { 2: ['--net-stall', '800', '3000'] }, host: ['--net-patience', '1000'], want: 'back' },
@@ -1436,6 +1444,11 @@ async function online(args) {
             wrong = !said(0, new RegExp(`^online: ${pack} isn't played: machine 2 hasn't its pack`, 'm')) ? 'the host didn\'t say the joiner hasn\'t it'
                 : !said(0, /^online: 0 hero packs played$/m) ? 'the host played a pack'
                 : runs.some(r => new RegExp(`^bonus heroes: ${pack} is made`, 'm').test(r.text)) ? 'a machine made it' : null;
+        }
+        if (wrong == null && c.want === 'no save states') {
+            const none = runs.map(r => [...r.text.matchAll(/^save state: none online$/gm)].length);
+
+            wrong = none.some(n => n !== 2) ? `F1 and F2 weren't both turned down online: ${none.join(', ')}` : null;
         }
         if (wrong == null && c.want === 'own sound') {
             wrong = !said(1, /^own sound: music 55, fx 95, mono$/m) ? 'the joiner\'s own sound options didn\'t change as pressed'
@@ -2189,10 +2202,11 @@ async function achievements(args) {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
     const results = [];
-    const [plain, platinum, cheats, alone, launched] = await Promise.all([
+    const [plain, platinum, cheats, states, alone, launched] = await Promise.all([
         with_launcher('events', []),
         with_launcher('platinum', []),
         with_launcher('cheats', ['--cheat-menu']),
+        with_launcher('savestates', ['--save-states']),
         run(exe, ['--challenge', '10', '0', ...base, '--saves', rel('saves-alone'), '--fingerprints', '1'], path.join(dir, 'alone.txt'), { timeout: MODE_TIMEOUT }),
         with_launcher('fingerprints', ['--fingerprints', '1']),
     ]);
@@ -2223,6 +2237,15 @@ async function achievements(args) {
         results.push(['the cheat menu on: Casual before any event', { pass: wrong == null, what: wrong ?? `casual: ${cheats.got[at].reason}` }]);
     }
     {
+        /* save states on: no achievement at all, only Casual said and the presence line (platform/savestate.c) */
+        const events = states.got.filter(m => m.t === 'event').length;
+        const casual = states.got.find(m => m.t === 'casual');
+        const wrong = crash_where(exe, states.text) ?? (events !== 0 ? `${events} events` : casual == null ? 'never Casual'
+            : !states.got.some(m => m.t === 'presence') ? 'no presence line' : null);
+
+        results.push(['save states on: no events at all', { pass: wrong == null, what: wrong ?? `none, casual: ${casual.reason}` }]);
+    }
+    {
         const a = fingerprints(alone.text), b = fingerprints(launched.text);
         const part = fingerprints_part(a, b);
         const wrong = crash_where(exe, alone.text) ?? crash_where(exe, launched.text) ?? (a.length < 500 ? `only ${a.length} steps`
@@ -2233,9 +2256,66 @@ async function achievements(args) {
     return report(results);
 }
 
-const commands = { bosses, modes, adventure, challenges, same, hero, heroes, menu, mouse, pads, controls, identical, online, fuzz, shots, image, packs, mods, achievements };
+/* Save states (docs/PORT.md, Save states), in a few kinds of level and two bosses, each played by the computer: F1 saves part way in, F2
+   loads it later, twice, and after each load the game has to play on step for step as it did after the save, by the whole fingerprint
+   (its step count and all, which the state has too). And F2 before any F1, and F1 and F2 in the menus, do nothing but say so. */
+async function savestates(args) {
+    const exe = option(args, '--exe', DEFAULT_EXE);
+    const dir = path.join(OUT, 'savestates');
+    const rel = p => path.relative(ROOT, path.join(dir, p)).replaceAll('\\', '/');
+    const levels = [
+        ['Jungle Bash', 0x00], ['Swamp Fox', 0x05], ['Pogo Painter', 0x0A], ['Crashball', 0x0E], ['Tilt Panic', 0x12], ['Dot Dash', 0x17],
+        ['Papu Pummel, a boss', 0x04, ['--aim']], ['Bearminator, a boss', 0x16, ['--aim']],
+        /* an Adventure's challenge, from its warp room, in a wide view (its sand is the port's own, game/main/widesand.c) */
+        ['Adventure: a Pogo Painter challenge, widescreen', null, ['--challenge', '10', '0', '--widescreen'], 1300],
+    ];
+    const STEPS = 90;
+    const results = [];
+
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    /* a level's save at 500 vblanks, or later, by as many as it takes to get there; its loads 400 and 600 after, and 300 more to play */
+    const one = async ([name, mode, extra = [], later = 0], slot) => {
+        const SAVE = 500 + later, LOADS = [SAVE + 400, SAVE + 600], FRAMES = SAVE + 900;
+        const keys = [[SAVE - 100, 'F2'], [SAVE, 'F1'], ...LOADS.map(v => [v, 'F2'])].flatMap(([v, k]) => ['--key-press', String(v), k]);
+        const r = await run(exe, ['--frames', String(FRAMES), '--turbo', '--skip-intro', '--skip-loading', ...(mode != null ? ['--mode', String(mode)] : []), '--save-states',
+            '--fingerprints', '1', '--game-clock-sound', '--draw-every', '30', '--tile', String(slot), String(levels.length), ...extra, ...keys,
+            '--shot', String(LOADS[1] + 4), rel(`m${mode ?? 'adventure'}-loaded.png`)], path.join(dir, `m${mode ?? 'adventure'}.txt`), { timeout: MODE_TIMEOUT });
+        const lines = r.text.split(/\r?\n/);
+        const said = lines.filter(l => l.startsWith('save state: ')).map(l => l.replace(/^save state: /, '').replace(/ at vblank \d+$/, ''));
+        /* the fingerprints after the save and after each load */
+        const after = lines.map((l, i) => (l.startsWith('save state: STATE') ? lines.slice(i + 1).filter(m => m.startsWith('fp ')).slice(0, STEPS) : null))
+            .filter(a => a != null);
+        const want = ['NO STATE SAVED IN THIS LEVEL', 'STATE SAVED', 'STATE LOADED', 'STATE LOADED'];
+        let wrong = crash_where(exe, r.text) ?? (r.code !== 0 ? `exit ${r.code}` : said.join('|') !== want.join('|') ? `said ${said.join(', ') || 'nothing'}` : null);
+
+        for (let k = 1; wrong == null && k < after.length; k++) {
+            const part = fingerprints_part(after[0], after[k]);
+
+            wrong = after[k].length < STEPS / 2 ? `only ${after[k].length} steps after load ${k}` : part != null ? `load ${k} plays differently: ${part}` : null;
+        }
+        return [name, { pass: wrong == null, what: wrong ?? `saved, then loaded twice: ${Math.min(...after.map(a => a.length))} steps alike after each` }];
+    };
+    results.push(...await Promise.all(levels.map((l, i) => one(l, i))));
+    {
+        /* in the menus (the title's, with no --mode) F1 and F2 do nothing to the game: it says so, and the game's the same as without */
+        const menu = ['--frames', '700', '--turbo', '--skip-intro', '--skip-loading', '--fingerprints', '1', '--game-clock-sound', '--draw-every', '60'];
+        const [a, b] = await Promise.all([
+            run(exe, [...menu, '--save-states', '--key-press', '400', 'F1', '--key-press', '500', 'F2'], path.join(dir, 'menu.txt'), { timeout: MODE_TIMEOUT }),
+            run(exe, menu, path.join(dir, 'menu-plain.txt'), { timeout: MODE_TIMEOUT }),
+        ]);
+        const part = fingerprints_part(fingerprints(a.text), fingerprints(b.text));
+        const wrong = crash_where(exe, a.text) ?? (!/^save state: SAVE STATES ARE FOR LEVELS/m.test(a.text) ? 'F1 in the menus said nothing'
+            : part != null ? `the menus changed: ${part}` : null);
+
+        results.push(['F1 and F2 in the menus', { pass: wrong == null, what: wrong ?? 'nothing done, and said so' }]);
+    }
+    return report(results);
+}
+
+const commands = { bosses, modes, adventure, challenges, same, hero, heroes, menu, mouse, pads, controls, identical, online, fuzz, shots, image, packs, mods, achievements, savestates };
 if (commands[command] == null) {
-    console.log('node port/tests/playtest.mjs bosses|modes|adventure|challenges|same|hero|heroes|menu|mouse|pads|controls|identical|online|fuzz|shots|image|packs|mods|achievements: see the top of this file');
+    console.log('node port/tests/playtest.mjs bosses|modes|adventure|challenges|same|hero|heroes|menu|mouse|pads|controls|identical|online|fuzz|shots|image|packs|mods|achievements|savestates: see the top of this file');
     process.exit(2);
 }
 process.exit(await commands[command](rest));

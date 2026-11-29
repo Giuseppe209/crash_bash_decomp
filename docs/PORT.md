@@ -487,6 +487,7 @@ For testing, any run with `--frames N` ignores the saved settings and skips the 
 | `--launcher` | open the menu in a test run too (drive it with `--press`) |
 | `--window W H`, `--render W H` | the window's size and what the game draws at, for this run (`--render 0 0`: match the window). A size the screen can't hold, title bar and all, opens maximised |
 | `--cheat-menu` | the cheat menu on, for this run |
+| `--save-states` | save states on, for this run (Save states): with `--key-press N F1` and `F2` |
 | `--macro N HEX:VBLANKS,...` | a repeating pattern of buttons on pad 1 from vblank N (`;` between steps does too, for Android, whose launch splits arguments at commas). A test run logs a boss fight's health |
 | `--stall N FILE` | stops a boss fight that's made no progress in N vblanks, with a shot in FILE; the log, written as it goes, says where it stuck |
 | `--aim` | a test run's player for the boss fights (`port/tests/bossbot.c`): it looks where things are and only presses the pad's buttons |
@@ -537,7 +538,7 @@ What it says, so that a report needs nothing else (added after two reports of 1.
 - First, the version, the commit it was built from (`+` for changes not committed, from CMake's configure), the system and its build,
   the CPU, the memory, and the GPU with its driver (`gfx:`).
 - Every setting a player can change (`settings (start):`, `platform/settings.c`, `settings_log`): picture, frame rate, the intro and
-  loading, the cheat menu, button prompts, the stick's deadzone, online sound, every key and controller button, and the mods on and
+  loading, the cheat menu, save states, button prompts, the stick's deadzone, online sound, every key and controller button, and the mods on and
   off. Again as `settings (play):` when the launcher's PLAY starts the game, and `settings (online):` when an online game does, as
   the launcher may have changed them (added for a report of an online game parting, 2026-11-24).
 - Which disc's game it is (`game:`, in `main.c` once the data's open): `the USA disc (SCUS-94570)`, or `the European disc
@@ -762,7 +763,7 @@ follows RecompLauncher's agent guide (`https://recomplauncher.com/sdk-files/reco
   left as it was. A player who had the game set up only outside the launcher (in the user's folder) is still asked for the disc once,
   as `done` can only name files in one place on every system. A DATA page choice (`folders.ini` beside the program) still wins.
 - **Settings.** The launcher edits `settings.ini` line by line before each start: window, frame rate, V-Sync, widescreen,
-  anti-aliasing, textures, upscaling, icons, the logos, the loading screens, button prompts, the stick's deadzone and the cheat menu,
+  anti-aliasing, textures, upscaling, icons, the logos, the loading screens, button prompts, the stick's deadzone, the cheat menu and save states,
   with the game's own defaults (`settings_defaults`). "Start in" passes `--no-launcher` to skip the port's own menu. Keys and
   Controller buttons are its key bindings, a key or button for each of the PlayStation's 14 (`key_*`, `pad_*`): RecompLauncher's
   names for them aren't documented, so the game takes the usual ones as well as SDL's (Running it, `settings.ini` is commented). The
@@ -800,7 +801,10 @@ on Linux); started any other way, every call does nothing (`platform/achievement
   fired once a run when reached, and again after a save's loaded; the launcher unlocks each once.
 - **Fair play.** A loaded save (`gameflow.c`'s two `*GAME = ...state`) is told to the launcher, so a burst of unlocks after it counts
   as Casual by its rules. The cheat menu (which can set awards), any cheat flag, or a replayed online game (`--replay`) makes the
-  session Casual, and the list voids `cheat_menu`.
+  session Casual, and the list voids `cheat_menu`. Save states (Save states) are stricter, at the user's word ("people using save
+  states cannot get achievements", 2026-11-29): once SAVE STATES has been on at any time in a run, even unused, no event is sent for
+  the rest of that run, only Casual once (`save states`) and the presence line; the list voids `save_states` too. Earning them again
+  takes the option off and the game started again.
 - **Now playing**: the level or warp room and the Adventure's percentage, a Battle's level, or online.
 - **The list** is `port/release/achievements.json` (SPEC.md's format, 59 achievements, 5 to 50 points, 855 in all, each award climbing 5, 10, 25, 50 for 1, 10, 20 and all 28; Beaten is the
   three bosses, the first trophy and Oxide). Its titles and descriptions are the port's own: Recomp Achievements takes no set copied from
@@ -810,8 +814,38 @@ on Linux); started any other way, every call does nothing (`platform/achievement
 `playtest.mjs achievements` plays the launcher's side: from an Adventure with everything won but one award, every event in the list but
 the ones it holds back (Pogo Painter's trophy: its own, all the trophies' and Warp Room 1's; Jungle Bash's platinum: all the platinums'),
 and none of those; the presence line; Casual
-with the cheat menu on, and the game's fingerprint step for step the same with the launcher there as without. Passed on Windows and in
+with the cheat menu on; no events at all with save states on, and the game's fingerprint step for step the same with the launcher there as without. Passed on Windows and in
 `tools/dl` (2026-11-19). Not yet tried in RecompLauncher itself, nor the save-load path, nor a real Adventure's first unlock.
+
+## Save states
+
+A cheat of the port's own, off by default: SAVE STATES on the launcher's GAME page (`save_states` in `settings.ini`, RecompLauncher's
+Game group, `--save-states` for a run). With it on, in a level, **F1** saves the game as it is and **F2** puts it back; a few words at
+the foot of the screen say what happened (STATE SAVED, STATE LOADED, NO STATE SAVED IN THIS LEVEL, SAVE STATES ARE FOR LEVELS). One
+state, kept in memory: a second F1 replaces it, and F2 can load it as often as wanted. The keys are fixed, F1 and F2, on a keyboard
+(Android has them only with one plugged in), and with the option off they're ordinary keys. Kept simple at first (the user's "etc."
+left room for more slots or keys; none were asked for).
+
+- **What a state is** (`platform/savestate.c`). The game's whole state is its data, in the sections the program saves at startup
+  (`platform/overlays.c`), and its heap arena, as an online game's start already counts on (`platform_restart`); so a state is a copy
+  of every section and the arena (`overlays_state_save`, about 70 MB), and of the sound (`audio_state_save`: the banks with copies of
+  their samples, every voice by its bank and place, the songs, and the part of a sample the game's clock had over). It's made and put
+  back at the end of a step of the game (`shell_update`), where the game has nothing of its own on the stack, as `RunModules` only
+  calls its update and render. A load also has the renderer look at the game's textures again and stops a rumble.
+- **For the level it was made in.** The port keeps copies of a level's files and things made of them outside the game's data (the
+  wide view's sand, the language's mode text and models, the custom heroes' models, the back picture), which the game's data points
+  to. They're made as a level loads, so a state's dropped whenever a level loads (`InitLevelLoad`), the game starts again, or the port
+  frees one of them (`savestate_drop`). A warp room is a level too. Not in the menus, nor while a level loads.
+- **Never online, nor in a replay**: a machine's own setting mustn't reach the game's state there, so the keys do nothing but say so
+  in the log (`save state: none online`), and nothing's drawn that the other machines haven't.
+- **No achievements** for a run that's had it on (Achievements, Fair play).
+
+`playtest.mjs savestates` saves part way into six kinds of level, two bosses and an Adventure challenge in a wide view, each played by
+the computer, loads twice, and checks that after each load the game plays on step for step as it did after the save, by the whole
+fingerprint (whose step count is in the state too); that F2 before a save, and either key in the menus, only say so; and that the
+menus' game is the same as without. `identical` has the option on and unused give the same game, `online` has both machines press F1
+and F2 in the round with nothing done, and `achievements` has no events with it on. All passed on Windows (2026-11-29); a state made
+in a warp room was refused once the challenge had loaded (by hand). Not yet tried on Linux or Android.
 
 ## Online play
 

@@ -1,3 +1,4 @@
+#include "../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/engine.h"
@@ -868,6 +869,7 @@ void draw_picture(const void *pixels) {
     s32 size = ScreenRect->w * ScreenRect->h * 2;
 
     if (size > keepSize) {
+        savestate_drop(); /* PC: a save state could point to what's freed here (platform/savestate.c) */
         keep = realloc(keep, size);
         keepSize = size;
     }

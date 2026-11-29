@@ -100,6 +100,39 @@ void overlays_restart(void) {
     memset(HeapArena, 0, HEAP_ARENA_BYTES);
 }
 
+/* A save state's part of the game (savestate.c): every section as it is now, and the heap arena, end to end. As the game holds
+   addresses into both, it's only ever put back in the same program, at the same addresses. */
+size_t overlays_state_size(void) {
+    size_t i, n = HEAP_ARENA_BYTES;
+
+    for (i = 0; i < sizeof(Overlays) / sizeof(Overlays[0]); i++) {
+        n += (size_t)(Overlays[i].data_end - Overlays[i].data);
+    }
+    return n;
+}
+
+void overlays_state_save(unsigned char *to) {
+    size_t i, n;
+
+    for (i = 0; i < sizeof(Overlays) / sizeof(Overlays[0]); i++) {
+        n = (size_t)(Overlays[i].data_end - Overlays[i].data);
+        copy_section(to, Overlays[i].data, n);
+        to += n;
+    }
+    memcpy(to, HeapArena, HEAP_ARENA_BYTES);
+}
+
+void overlays_state_load(const unsigned char *from) {
+    size_t i, n;
+
+    for (i = 0; i < sizeof(Overlays) / sizeof(Overlays[0]); i++) {
+        n = (size_t)(Overlays[i].data_end - Overlays[i].data);
+        copy_section(Overlays[i].data, from, n);
+        from += n;
+    }
+    memcpy(HeapArena, from, HEAP_ARENA_BYTES);
+}
+
 /* The engine's own overlay, overlays/gameeng.bin, which the program has built in too */
 #define ENGINE_ENTRY 991
 

@@ -6,6 +6,7 @@
  * the rim. Then bumps and patches of light grow in as it leaves the edge, at the size the floor's own have. It's drawn behind everything, so the floor itself
  * covers it wherever the two overlap. */
 #include <math.h>
+#include "../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/prims.h"
@@ -268,6 +269,7 @@ static float facet_noise(float x, float z, u32 seed) {
 }
 
 static void forget_sand(void) {
+    savestate_drop(); /* PC: a save state could point to what's freed here (platform/savestate.c) */
     free(Heights);
     free(Colours);
     free(Points);

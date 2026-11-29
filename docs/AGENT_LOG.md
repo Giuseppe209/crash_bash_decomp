@@ -48,7 +48,8 @@ leads**, add any new gotcha, and add one short entry at the top of the
     icons; mods of textures, files and BPS patches (MODDING.md); custom heroes, hero packs of glTF models in mods made with
     the hero tool (`herotool/`, HERO_PACKS.md; Ripper Roo and Pinstripe from the Crash Bandicoot disc were removed for them,
     2026-11-21); couch play for up to four, with a players screen; every key and button rebindable; saves in files;
-    skipping the logos and loading; the cheat menu; touch buttons on Android.
+    skipping the logos and loading; the cheat menu; save states (a cheat: F1 and F2 in a level, never online, no achievements;
+    PORT.md, Save states); touch buttons on Android.
   - Online play (PORT.md, Online play): every machine runs the whole game and only presses travel, a few steps late, over UDP with
     no servers. The launcher's ONLINE hosts and joins; games on the same network show by themselves, on every adapter; a join code
     when the router opens a port (UPnP, NAT-PMP); a virtual network's address on the host's screen. The machines compare the game's
@@ -678,6 +679,11 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: save states, a cheat off by default (the user's ask): SAVE STATES on the GAME page, F1 saves and F2 loads in a level.
+  A state is every data section and the heap arena (overlays.c) and the sound with its banks (audio.c), at the end of a step; it's
+  for the level it was made in, dropped at a level load or where the port frees what the game's data points to (savestate_drop).
+  Never online; a run that's had it on sends no achievements. New `playtest.mjs savestates`; achievements, identical, online, menu
+  passed on Windows. Not built on Linux or Android yet.
 - 2026-11-29: a lockstep test against the original (RetroArch paused as play starts, both seeded the same: RandomSeedA/B and
   GameFrameCount written; the rules page draws a Random a vblank, so seed after it; the port's frame N is the harness's N-8)
   found InitialiseHeroes clearing AIforward_left/right by their PS1 offsets, which on 64-bit zeroed every computer hero's

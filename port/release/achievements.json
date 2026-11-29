@@ -5,7 +5,7 @@
   "console": "psx",
   "copies": ["SCUS-94570"],
   "versions": ">=1.4.0",
-  "voids": ["cheat_menu"],
+  "voids": ["cheat_menu", "save_states"],
   "achievements": [
     {"id": 1, "title": "Bash On", "description": "Win a trophy in the Adventure", "points": 5, "type": "progression", "event": "first_trophy"},
     {"id": 2, "title": "Papu Pummelled", "description": "Beat Papu Papu in Papu Pummel", "points": 10, "type": "progression", "event": "beat_papu_pummel"},

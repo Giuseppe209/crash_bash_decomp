@@ -49,6 +49,7 @@ enum {
     SET_SKIP_INTRO,
     SET_SKIP_LOADING,
     SET_CHEAT_MENU,
+    SET_SAVE_STATES,
     SET_LANGUAGE
 };
 
@@ -90,6 +91,8 @@ static const MenuOption GameOptionsList[] = {
     { "SKIP INTRO", "START AT THE MAIN MENU, WITHOUT THE LOGOS", SET_SKIP_INTRO },
     { "SKIP LOADING", "LOAD IN ONE GO, WITHOUT THE LOADING SCREENS", SET_SKIP_LOADING },
     { "CHEAT MENU", "THE ORIGINAL'S HIDDEN CHEATS, IN THE PAUSE MENU", SET_CHEAT_MENU },
+    /* a cheat of the port's own (platform/savestate.c), off by default */
+    { "SAVE STATES", "F1 SAVES AND F2 LOADS IN A LEVEL - NO ACHIEVEMENTS", SET_SAVE_STATES },
     /* last: only with the European disc's data, which has the five (archive_languages) */
     { "LANGUAGE", "EACH PLAYER SEES THEIR OWN, ONLINE TOO", SET_LANGUAGE },
 };
@@ -555,6 +558,9 @@ static void change_setting(const MenuCategory *c, s32 n, s32 dir) {
         case SET_CHEAT_MENU:
             s->cheat_menu = !s->cheat_menu;
             break;
+        case SET_SAVE_STATES:
+            s->save_states = !s->save_states;
+            break;
         case SET_LANGUAGE:
             s->language = (s->language + (dir < 0 ? NUM_OF(LanguageNames) - 1 : 1)) % NUM_OF(LanguageNames);
             break;
@@ -593,6 +599,9 @@ static void show_value(char *text, size_t size, const MenuCategory *c, s32 n) {
         break;
     case SET_CHEAT_MENU:
         snprintf(text, size, "%s", s->cheat_menu ? "ON" : "OFF");
+        break;
+    case SET_SAVE_STATES:
+        snprintf(text, size, "%s", s->save_states ? "ON" : "OFF");
         break;
     case SET_LANGUAGE:
         snprintf(text, size, "%s", LanguageNames[s->language >= 0 && s->language < NUM_OF(LanguageNames) ? s->language : 0]);

@@ -1,4 +1,5 @@
 #include "../../../platform/settings.h"
+#include "../../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/engine.h"
@@ -129,6 +130,7 @@ static inline void InitHeapToRamTop(_mal_area *heap) {
 void InitLevelLoad(void) {
     EngineCfg *cfg;
 
+    savestate_drop(); /* PC: a save state is for the level it was made in (platform/savestate.c) */
     sound_stop();
     while (loader_pending() != 0) {
         loader_update();

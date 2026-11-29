@@ -140,6 +140,8 @@ void settings_load(void) {
             Current.render_h = b;
         } else if (sscanf(line, "cheat_menu=%d", &a) == 1) {
             Current.cheat_menu = a != 0;
+        } else if (sscanf(line, "save_states=%d", &a) == 1) {
+            Current.save_states = a != 0;
         } else if (sscanf(line, "vsync=%d", &a) == 1) {
             Current.vsync = a != 0;
         } else if (sscanf(line, "fps=%d", &a) == 1 && (a == 0 || a == 30 || a == 60 || a == 120)) {
@@ -251,7 +253,9 @@ static void save_settings(void) {
                "; 1 is on and 0 off, unless a line says otherwise.\n\n");
     fprintf(f, "; Start at the main menu, without the logos\nskip_intro=%d\n", Current.skip_intro);
     fprintf(f, "; Load each level in one go, without the loading screen\nskip_loading=%d\n", Current.skip_loading);
-    fprintf(f, "; The original's hidden cheat menu, in the pause menu\ncheat_menu=%d\n\n", Current.cheat_menu);
+    fprintf(f, "; The original's hidden cheat menu, in the pause menu\ncheat_menu=%d\n", Current.cheat_menu);
+    fprintf(f, "; Save states, a cheat: F1 saves the game in a level and F2 loads it. Never online, and no achievements once it's been on\n"
+               "save_states=%d\n\n", Current.save_states);
     fprintf(f, "; Full screen, or a window\nfullscreen=%d\n", Current.fullscreen);
     fprintf(f, "; The window's size, width x height, when it's neither full screen nor maximised\nwindow=%dx%d\n", Current.window_w,
             Current.window_h);
@@ -311,6 +315,7 @@ void settings_log(const char *when) {
            "touch buttons apart %d, language %s, online sound: music %d, fx %d, %s\n", when, s->skip_intro, s->skip_loading, s->cheat_menu,
            s->extra_heroes, prompts_id(s->button_prompts), s->stick_deadzone, s->buttons_apart, settings_language_id(s->language), s->online_music, s->online_sfx,
            s->online_stereo ? "stereo" : "mono");
+    printf("settings (%s): save states %d\n", when, s->save_states);
     for (at = 0, i = 0; i < NUM_CONTROLS && at < sizeof(line); i++) {
         at += (size_t)snprintf(line + at, sizeof(line) - at, "%s%s %s", i ? ", " : "", control_file_id(i), controls_key_id(s->keys[i]));
     }

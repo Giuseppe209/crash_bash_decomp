@@ -1,3 +1,4 @@
+#include "../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/prims.h"
@@ -1311,6 +1312,7 @@ static ModelFile *language_model(const obj_dbase *db) {
         return NULL;
     }
     if (HeardModels[k].language != L || HeardModels[k].english != db->data || HeardModels[k].generation != PrimsGeneration) {
+        savestate_drop(); /* PC: a save state could point to what's freed here (platform/savestate.c) */
         heard_model_drop(k);
         if (HeardModels[k].language != L) {
             free(HeardModels[k].model);

@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "gfx.h"
 #include "prompts.h"
+#include "savestate.h"
 #include "settings.h"
 #include "touch.h"
 
@@ -36,6 +37,15 @@ static Controller Slots[MAX_PADS];
 
 /* What's been pressed, for a page that's waiting for a key or button to choose (controls.h), and test runs' pretend keys */
 static int KeyPressed = -1, ButtonPressed = -1;
+
+/* Save states' keys, F1 to save and F2 to load (savestate.c), when the option's on: done at the end of the game's step */
+static void save_state_key(int key) {
+    if (key == SDL_SCANCODE_F1) {
+        savestate_key(SAVESTATE_SAVE);
+    } else if (key == SDL_SCANCODE_F2) {
+        savestate_key(SAVESTATE_LOAD);
+    }
+}
 static int UsingPad = -1; /* the last press was on a controller (1) or the keyboard (0), or there's been none (-1) */
 static bool PretendKeys[SDL_SCANCODE_COUNT];
 /* Esc pressed in a test run, TESTING on the screen (a --mode game, as the hero tool's Preview starts, or a boss or Adventure test): it
@@ -880,6 +890,7 @@ int host_poll(void) {
             } else if (e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat && esc_closes()) {
                 EscClosing = 1;
             } else if (!e.key.repeat) {
+                save_state_key(e.key.scancode);
                 KeyPressed = e.key.scancode;
                 UsingPad = 0;
                 P1Device = PROMPT_DEVICE_KEYS;
@@ -1140,6 +1151,7 @@ void host_pretend_key(int key, int down) {
             EscClosing = 1;
         }
         if (down && !PretendKeys[key]) {
+            save_state_key(key);
             KeyPressed = key;
             UsingPad = 0;
             P1Device = PROMPT_DEVICE_KEYS;

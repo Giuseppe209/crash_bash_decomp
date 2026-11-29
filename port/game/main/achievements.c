@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../platform/achievements.h"
+#include "../../platform/savestate.h"
 #include "../../platform/settings.h"
 #include "common.h"
 #include "bash/main.h"
@@ -197,6 +198,10 @@ static void presence(const Counts *c) {
 }
 
 static u8 Told[NUM_GOALS];
+/* not the game's state, which a save state's load puts back: told once a run (ovlsection.h) */
+OVL_KEEP
+static s32 SaveStatesTold;
+OVL_HERE
 
 void achievements_step(void) {
     static s32 casual;
@@ -205,6 +210,18 @@ void achievements_step(void) {
 
     achievements_frame();
     if (!achievements_on()) {
+        return;
+    }
+    /* save states: a run that's had them on earns nothing at all, not even Casual (the user's word, 2026-11-29). Told to the launcher
+       once, as Casual, and from then on only the presence line (platform/savestate.c) */
+    if (savestate_ever_on()) {
+        if (!SaveStatesTold) {
+            SaveStatesTold = 1;
+            achievements_casual("save states");
+            printf("achievements: none from now on, as save states have been on\n");
+        }
+        count(&c);
+        presence(&c);
         return;
     }
     /* the cheat menu (which can set awards too), a test's cheats or a replayed online game: Casual from then on */

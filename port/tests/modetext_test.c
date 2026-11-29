@@ -34,6 +34,8 @@ int archive_language(void) {
 unsigned char *archive_language_copy(int entry, int *size) {
     return NULL;
 }
+void savestate_drop(void) {
+}
 file DatIndex[1];
 file *ModeTextFilesLang[14];
 u16 ModeTypes[136];

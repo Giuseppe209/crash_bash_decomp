@@ -18,6 +18,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/engine.h"
@@ -692,6 +693,8 @@ static s32 lowered(const Shape *s, s32 keep) {
 
 void extra_heroes_stop(void) {
     s32 i, k;
+
+    savestate_drop(); /* PC: a save state could point to what's freed here (platform/savestate.c) */
 
     for (i = 0; i < 4; i++) {
         for (k = 0; k < Play[i].nvar; k++) {

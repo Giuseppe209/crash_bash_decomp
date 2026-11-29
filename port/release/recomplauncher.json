@@ -231,6 +231,15 @@
         { "label": "In the pause menu", "set": { "cheat_menu": "1" } }
       ],
       "defaults": { "cheat_menu": "0" }
+    },
+    {
+      "id": "savestates", "label": "Save states", "group": "Game", "advanced": true,
+      "help": "A cheat: F1 saves the game in a level and F2 loads it. Never online, and no achievements once it has been on.",
+      "choices": [
+        { "label": "Off", "set": { "save_states": "0" } },
+        { "label": "F1 saves, F2 loads", "set": { "save_states": "1" } }
+      ],
+      "defaults": { "save_states": "0" }
     }
   ],
   "actions": [

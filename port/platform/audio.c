@@ -35,6 +35,7 @@ typedef struct {
     uint32_t sample_end[MAX_SAMPLE + 1];
     uint8_t *samples;
     uint32_t samples_size;
+    uint32_t samples_room; /* what samples holds: samples_size as it was loaded (a save state copies this much) */
 } Bank;
 
 enum { ENV_OFF, ENV_ATTACK, ENV_DECAY, ENV_SUSTAIN, ENV_RELEASE };
@@ -646,6 +647,7 @@ void audio_bank_heard(short vab, const unsigned char *head, const unsigned char 
         return;
     }
     memcpy(h->samples, samples, off);
+    h->samples_room = off;
     h->used = 1;
     host_audio_unlock();
 }
@@ -778,6 +780,7 @@ short audio_bank_load(unsigned char *addr, short vab) {
     host_audio_lock();
     b = &Banks[vab];
     b->samples = realloc(b->samples, b->samples_size ? b->samples_size : 1);
+    b->samples_room = b->samples_size;
     memcpy(b->samples, addr, b->samples_size);
     host_audio_unlock();
     return vab;
@@ -1556,4 +1559,157 @@ void audio_reverb_depth(short left, short right) {
     ReverbDepthL = left / 127.0f;
     ReverbDepthR = right / 127.0f;
     host_audio_unlock();
+}
+
+/* --- save states (savestate.c) ---
+ * The sound as the game left it at the end of a step: its banks, with copies of their tones and samples, as the game may close and open
+ * others before the state's loaded; every voice, which plays from a bank's samples (kept as the bank and a place in it) or from the
+ * game's heap (which the state puts back as it was); and the songs, which play from the game's own memory. The language's heard voices
+ * aren't kept: they're cut off at a load. */
+#include "arena.h"
+
+#define VOICE_FROM_HEAP (-1)
+#define VOICE_FROM_NOWHERE (-2)
+
+struct AudioState {
+    Bank banks[NUM_BANKS], heard[NUM_BANKS];
+    Voice voices[NUM_VOICES];
+    int voice_from[NUM_VOICES]; /* a bank, VOICE_FROM_HEAP, or VOICE_FROM_NOWHERE for one that's off */
+    int voice_gen[FX_VOICES];
+    Seq seqs[NUM_SEQS];
+    uint32_t voice_mask;
+    int mute, mono, tick_on, to_next_step;
+    uint32_t mixed_frac; /* the part of a sample the game's clock had over (snd_vblank): sound by the clock ends voices at the same step again */
+    void (*tick)(void);
+    const uint16_t *reverb;
+    float depth_l, depth_r;
+};
+
+static void *copy_of(const void *p, size_t n) {
+    void *c = p != NULL ? malloc(n ? n : 1) : NULL;
+
+    if (c != NULL) {
+        memcpy(c, p, n);
+    }
+    return c;
+}
+
+static void bank_copy(Bank *to, const Bank *from) {
+    *to = *from;
+    to->tone = copy_of(from->tone, sizeof(AudioTone) * 16 * (from->nprog ? from->nprog : 1));
+    to->samples = copy_of(from->samples, from->samples_room);
+    if (from->samples == NULL) {
+        to->samples_room = 0;
+    }
+}
+
+static void bank_free(Bank *b) {
+    free(b->tone);
+    free(b->samples);
+    memset(b, 0, sizeof(*b));
+}
+
+AudioState *audio_state_save(void) {
+    AudioState *a = calloc(1, sizeof(*a));
+    int i, k;
+
+    if (a == NULL) {
+        return NULL;
+    }
+    host_audio_lock();
+    for (i = 0; i < NUM_BANKS; i++) {
+        bank_copy(&a->banks[i], &Banks[i]);
+        bank_copy(&a->heard[i], &Heard[i]);
+    }
+    memcpy(a->voices, Voices, sizeof(Voices));
+    for (i = 0; i < NUM_VOICES; i++) {
+        Voice *v = &a->voices[i];
+
+        a->voice_from[i] = VOICE_FROM_NOWHERE;
+        if (v->state == ENV_OFF || v->data == NULL) {
+            continue;
+        }
+        for (k = 0; k < NUM_BANKS; k++) {
+            if (Banks[k].samples != NULL && v->data >= Banks[k].samples && v->data < Banks[k].samples + Banks[k].samples_room) {
+                a->voice_from[i] = k;
+                v->data = (const uint8_t *)(uintptr_t)(v->data - Banks[k].samples);
+                break;
+            }
+        }
+        if (k == NUM_BANKS && v->data >= HeapArena && v->data < HeapArena + HEAP_ARENA_BYTES) {
+            a->voice_from[i] = VOICE_FROM_HEAP;
+        }
+        if (a->voice_from[i] == VOICE_FROM_NOWHERE) {
+            /* a closed bank's samples, still playing out: they mightn't be there at the load */
+            v->state = ENV_OFF;
+        }
+    }
+    memcpy(a->voice_gen, VoiceGen, sizeof(VoiceGen));
+    memcpy(a->seqs, Seqs, sizeof(Seqs));
+    a->voice_mask = VoiceMask;
+    a->mute = Mute;
+    a->mono = Mono;
+    a->tick_on = TickOn;
+    a->to_next_step = ToNextStep;
+    a->mixed_frac = RecordingFrac;
+    a->tick = TickCb;
+    a->reverb = Reverb;
+    a->depth_l = ReverbDepthL;
+    a->depth_r = ReverbDepthR;
+    host_audio_unlock();
+    return a;
+}
+
+void audio_state_load(const AudioState *a) {
+    int i;
+
+    host_audio_lock();
+    for (i = 0; i < NUM_BANKS; i++) {
+        bank_free(&Banks[i]);
+        bank_free(&Heard[i]);
+        bank_copy(&Banks[i], &a->banks[i]);
+        bank_copy(&Heard[i], &a->heard[i]);
+    }
+    memcpy(Voices, a->voices, sizeof(Voices));
+    for (i = 0; i < NUM_VOICES; i++) {
+        Voice *v = &Voices[i];
+
+        if (a->voice_from[i] >= 0 && Banks[a->voice_from[i]].samples != NULL) {
+            v->data = Banks[a->voice_from[i]].samples + (uintptr_t)v->data;
+        } else if (a->voice_from[i] != VOICE_FROM_HEAP) {
+            v->state = ENV_OFF;
+            v->data = NULL;
+        }
+    }
+    for (i = 0; i < HEARD_VOICES; i++) {
+        HeardVoices[i].state = ENV_OFF;
+    }
+    memcpy(VoiceGen, a->voice_gen, sizeof(VoiceGen));
+    memcpy(Seqs, a->seqs, sizeof(Seqs));
+    VoiceMask = a->voice_mask;
+    Mute = a->mute;
+    Mono = a->mono;
+    TickOn = a->tick_on;
+    ToNextStep = a->to_next_step;
+    RecordingFrac = a->mixed_frac;
+    TickCb = a->tick;
+    Reverb = a->reverb;
+    ReverbDepthL = a->depth_l;
+    ReverbDepthR = a->depth_r;
+    memset(ReverbRing, 0, sizeof(ReverbRing));
+    ReverbOutL[0] = ReverbOutL[1] = ReverbOutR[0] = ReverbOutR[1] = 0;
+    host_audio_unlock();
+}
+
+void audio_state_free(AudioState *a) {
+    int i;
+
+    if (a == NULL) {
+        return;
+    }
+    for (i = 0; i < NUM_BANKS; i++) {
+        bank_free(&a->banks[i]);
+        bank_free(&a->heard[i]);
+    }
+    free(a);
 }

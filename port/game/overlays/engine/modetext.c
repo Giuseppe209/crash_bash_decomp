@@ -1,3 +1,4 @@
+#include "../../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/engine.h"
@@ -397,6 +398,7 @@ void ModeTextLanguage(file *p) {
     unsigned base;
     s32 L = archive_language(), entry, size = 0, type = -1, i;
 
+    savestate_drop(); /* PC: a save state could point to what's freed here (platform/savestate.c) */
     free(HeardText);
     HeardText = NULL;
     MapCount = 0;

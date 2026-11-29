@@ -23,6 +23,7 @@
  */
 #include <stdio.h>
 #include "../../platform/net.h"
+#include "../../platform/savestate.h"
 #include "../../platform/settings.h"
 #include "common.h"
 #include "bash/draw.h"
@@ -250,4 +251,18 @@ void online_strip_draw(void) {
         DrawSysText(-0x8000, NEWS_Y, (u8 *)text, 0xD0FF, 0xFF, 0); /* the menus' own text colours */
         FontPage = page;
     }
+}
+
+/* PC: what a save state's key just did (platform/savestate.c), in the same words' place, for a couple of seconds. Only ever offline, as
+   save states are, so no other machine is drawing something else. */
+void savestate_text_draw(void) {
+    const char *text = savestate_message();
+    s32 page = FontPage;
+
+    if (text == NULL || net_on() || ScreenRect == NULL || sysfont_dbase == NULL || sysfont_dbase->textures.tex == NULL) {
+        return;
+    }
+    FontPage = 1;
+    DrawSysText(-0x8000, NEWS_Y, (u8 *)text, 0xD0FF, 0xFF, 0);
+    FontPage = page;
 }

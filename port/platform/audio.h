@@ -22,6 +22,11 @@ typedef struct AudioTone {
 
 /* Every voice off and every bank closed. */
 void audio_reset(void);
+/* A save state's part of the sound (savestate.c): a copy of it all, put back as many times as asked, and freed. */
+typedef struct AudioState AudioState;
+AudioState *audio_state_save(void);
+void audio_state_load(const AudioState *state);
+void audio_state_free(AudioState *state);
 /* tick is called once a vblank till audio_stop. */
 void audio_start(void (*tick)(void));
 void audio_stop(void);

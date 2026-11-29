@@ -1,4 +1,5 @@
 #include "../../platform/settings.h"
+#include "../../platform/savestate.h"
 #include "common.h"
 #include "bash/main.h"
 #include "bash/modchip.h"
@@ -211,6 +212,7 @@ static void test_run_update(void) {
 void crashlog_time(char *out, int size);
 int platform_online_players(void);
 void achievements_step(void);
+extern s32 LevelLoadStage;
 
 /* A mode's name, for the log: a level's or a warp room's, or its number */
 static const char *mode_name(s32 mode) {
@@ -270,6 +272,8 @@ void shell_update(void) {
     EngineModule->update();
     achievements_step(); /* PC: only looks at the game, for RecompLauncher's achievements (achievements.c) */
     platform_step_done(fingerprint_step());
+    /* PC: a save state's save or load, asked for with its keys (platform/savestate.c): in a level that's loaded and playing, not the menus */
+    savestate_step(LevelLoadStage == 9 && GameMode != 0x28 && loader_pending() == 0);
 }
 
 void shell_start_engine(void) {

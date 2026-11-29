@@ -27,5 +27,7 @@ void own_sound_start(void);
    frame, last: the tags where there's no panel, and a few words when there's news. */
 void online_tag_draw(s32 player, s32 x, s32 y);
 void online_strip_draw(void);
+/* PC: a save state's few words (platform/savestate.c), once a frame, offline */
+void savestate_text_draw(void);
 
 #endif

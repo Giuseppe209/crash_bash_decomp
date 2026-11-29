@@ -2667,6 +2667,7 @@ s32 machine_init(void) {
 
 void FlipScreen(s32 arg0) {
     online_strip_draw();
+    savestate_text_draw();
     mal_update(&MainHeap);
     if (DrawHeap.first != NULL) {
         mal_update(&DrawHeap);
