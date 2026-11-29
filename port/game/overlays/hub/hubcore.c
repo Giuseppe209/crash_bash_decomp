@@ -8,6 +8,9 @@
 #include "bash/titles.h"
 #include "bash/extraheroes.h"
 
+/* PC: a warp room screen's number in the European disc's warp room models (platform/paldata.c) */
+int pal_warp_frame(int room, int door, int usa);
+
 /* the exe's data the tables point at, not declared in the headers yet */
 
 void InitialiseHUB(void) {
@@ -717,13 +720,14 @@ void HubLevelSelect(void) {
             }
             if (HubSelectSub != NULL) {
                 if (HubSelectedEntry >= 0 && ModeRequirementMet(ents[HubSelectedEntry].levnum)) {
-                    HubSelectSub->entity = ents[HubSelectedEntry].frame;
+                    /* PC: the European disc's warp room models number their screens otherwise (pal_warp_frame) */
+                    HubSelectSub->entity = pal_warp_frame(GameWarpRoom, HubSelectedEntry, ents[HubSelectedEntry].frame);
                     return;
                 }
-                HubSelectSub->entity = WarpRooms[GameWarpRoom].blank_frame;
+                HubSelectSub->entity = pal_warp_frame(GameWarpRoom, 4, WarpRooms[GameWarpRoom].blank_frame);
             }
         } else if (HubSelectSub != NULL) {
-            HubSelectSub->entity = WarpRooms[GameWarpRoom].blank_frame;
+            HubSelectSub->entity = pal_warp_frame(GameWarpRoom, 4, WarpRooms[GameWarpRoom].blank_frame);
         }
         break;
     case 1:

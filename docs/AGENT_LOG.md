@@ -679,6 +679,14 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-30: the European languages, from issue 18 (a Spanish player's report; the user answers issues, not us). The hub's words
+  are on the disc after all, scrambled (first 0x2000 bytes of overlays 848, 1082, 1085-1087 XORed 28/E7): read unscrambled, 147
+  words. Words by where they're drawn (each set's home overlay, `best_word`), layout codes out of and `?` into the match, aliases for
+  the European English's other wordings. The warp rooms: seven-frame language pictures drawn in the machine's language (the Save Game
+  sign), and the screen's meshes by the European engine's own table (`PalWarpFrames`): the empty selection screen. PORT.md, Languages.
+  Gotcha: made data whose version `read_own_table` doesn't take reads as raw European data and crashes in `audio_bank_open`; it now
+  takes up to `PAL_TABLE_VERSION`, so a bump needs nothing more.
+
 - 2026-11-29: save states, a cheat off by default (the user's ask): SAVE STATES on the GAME page, F1 saves and F2 loads in a level.
   A state is every data section and the heap arena (overlays.c) and the sound with its banks (audio.c), at the end of a step; it's
   for the level it was made in, dropped at a level load or where the port frees what the game's data points to (savestate_drop).

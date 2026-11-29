@@ -2889,6 +2889,12 @@ void texture_upload_anim(obj_texture *t, s32 base, obj_textureset *set) {
     if ((t->flags & 2) && GameLanguage < t->frames) {
         t->pix = t[GameLanguage].pix;
     }
+    /* PC: a picture with a frame for each of the European disc's languages (English, Japanese, then English, French, German, Italian,
+       Spanish: the warp rooms' Save Game sign and screens) is drawn in this machine's language. Only what's drawn: the game's own language
+       stays English on every machine. */
+    if ((t->flags & 2) && t->frames == 7 && archive_language() > 0) {
+        t->pix = t[2 + archive_language()].pix;
+    }
     t->info.image = tex_image_id(set, (s32)(t - set->tex));
     t->info.uv0 = uv0;
     t->info.uv1 = t->advance;

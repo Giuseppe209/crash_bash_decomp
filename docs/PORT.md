@@ -698,14 +698,49 @@ and a string with no letters is never translated.
 
 What's still English, and why (a pass over the game on 2026-11-28, `CRASHBASH_LOG_UNTRANSLATED=1`: each string drawn in English while
 another language is set, once, as `untranslated:` in the log; the Adventure bot, every mode with its pause, and the Battle and
-Tournament menus, in French): the modes' and arenas' names, the credits, VS, and the warp room's challenge lines (PRESS LEFT - RIGHT TO
-SELECT CHALLENGE, YOU ALREADY HAVE A TROPHY...), none of which the European disc has in other languages; and the port's own (TESTING,
-the VIDEO row). That pass found and fixed: the save and load prompts (the generator read `\374` in the C as text), the difficulties and
+Tournament menus, in French): the modes' and arenas' names, the credits, VS and YOU ALREADY HAVE A TROPHY..., which the European disc has
+in English only; and the port's own (TESTING, the VIDEO row). (The warp rooms' words were thought not to be on the disc then: they are,
+scrambled, below.) That pass found and fixed: the save and load prompts (the generator read `\374` in the C as text), the difficulties and
 the start line (arrays of each language's few words: `TextDifficulties[lang][3]`, `TextBattleKinds[lang][2]`, the tournament's the second
 of two with the same English, `pal_text_second`), and SysPrintAt3d's text, which hadn't gone through `pal_text`. It also found a
 fingerprint fault: while a level loads the main heap is emptied and `NASActiveHead` points into whatever's loaded there next, another
 language's file on another machine, so a French and an English Tournament were told apart for 65 steps though the games were the same.
 The objects are now counted only from `ResetNasLists` until the main heap is next emptied (`NasHeapLive`).
+
+A Spanish player's report (GitHub issue 18, 2026-11-29) found the warp rooms English, their Save Game sign too, and the warp room
+selection screen empty. From it:
+- **The hub's words are scrambled on the disc.** The first 0x2000 bytes of five European overlays (848 and 1085 to 1087, and the hub's,
+  1082) are each XORed with 0x28 at an even offset and 0xE7 at an odd one (zeros read 28 E7), so no search of the disc found ENTER NAME,
+  the challenge and warp room prompts, YOU MUST DEFEAT PAPU PAPU..., the bosses' trophy counts or DONE and CANCEL. `pal_table.mjs` reads
+  those overlays unscrambled and marks their words (`PalString.scrambled`), and `paldata.c`'s `read_word` unscrambles them as it copies
+  them: 147 words where there were 126. The hub's lock message (COMPLETE ALL CHALLENGES TO UNLOCK THIS LEVEL) is a word out on the
+  disc itself: its English runs into the French with no zero between, and its table of five starts at the English, so the European
+  game draws the German in French, the English again in German, "SP COMPLETE ALL CHALLENGES" in Italian and nothing in Spanish. The
+  port gives it the French and German and the English for the other two, which the disc has no words for.
+- **A word is the one drawn where it's drawn.** The same English can be two words (PRESS ü BUTTON TO START is a battle's in the title
+  menus and a challenge's in the hub: PULSA ü PARA INICIAR COMBATE and PULSA ü PARA EMPEZAR), so a set is kept by its file and its
+  English, each with its home, the USA archive entry of the overlay its file is (the program -1, the engine 991), and `pal_text` gives
+  the loaded overlay's first (`best_word`, `overlay_loaded`). Every C file of `port/game` gives the game's words now, not the title
+  menus', flow's and pause's only.
+- **Matching the European English.** Its layout codes (`\r` and two digits: `\r11UNLOCK LOCKED LEVELS`) are left out of a string's
+  letters, and a question mark is kept in them, as a question is another word than its menu row (QUIT GAME? is ¿SALIR DEL JUEGO?, QUIT
+  GAME SALIR DEL JUEGO; the ¿ was missing). Where the European English words a USA string otherwise (complete each hub to unlock further
+  levels for COMPLETE EACH WARP ROOM TO UNLOCK FURTHER LEVELS), the generator pairs it with the set whose English has most of its words
+  (three in five of them all, and the same numbers): `PalAliases`, tried last.
+- **The warp rooms' pictures and screens.** The European warp room textures (USA 180 to 188) have the Save Game sign's halves and the
+  WARP ROOM 1 to 5 screens as pictures with seven frames, English, Japanese, then English, French, German, Italian and Spanish, where the
+  USA's have two; and their models have each screen's mesh seven times, 48 meshes to the USA's 23. The game uploads a framed picture's
+  frame by its language, English on every machine, and the port takes the machine's language's for one of seven frames (`nascalls.c`,
+  `texture_upload_anim`): only what's drawn, so the sign says Guardar Juego in Spanish. The hub chose a room's screen by the USA's mesh
+  numbers, which are other meshes in the European model (a blank map entity among them), and the screen was empty: the European engine's
+  own warp room table gives the numbers (`PalWarpFrames`, found by `pal_table.mjs`; `pal_warp_frame` in `hubcore.c`). The level signs
+  (CRASHBALL, POLAR PANIC) are English in the European game too.
+- Made data says its words' version at its end (`PAL_TABLE_VERSION` 5); a CRASHBSH.DAT made with older words keeps working, with what it
+  has (`read_own_table`). Some of the report's PS1 lines aren't on this disc (SCES-02834) in any form, so it was likely another release's.
+- Checked (2026-11-30): the Adventure bot in Spanish, French, German and Italian to 20% (warp rooms 1 and 2, Papu Papu beaten),
+  `untranslated:` only TESTING in each; the warp room's prompt and sign in Spanish by shots; the warp pad's screen as the USA data's,
+  where it was empty before; fingerprints the same in English and Spanish for 9981 steps; `identical` and `menu` pass. Not seen: a room's
+  picture on the warp screen (the bot leaves the pad at once) and the name entry screen.
 
 ## Saves from a PS1 memory card
 

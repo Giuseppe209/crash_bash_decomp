@@ -62,13 +62,20 @@ static const char *(*WordSet)[PAL_LANGUAGES];
 static char (*WordLetters)[64];
 static int NumWords;
 
+/* A string's letters and digits, upper case, for matching the USA's English with the European's: without a layout code (\r and two
+   digits, the European's own line placings: \r11UNLOCK LOCKED LEVELS), and with a question mark, as a question is another word than its
+   menu row (QUIT GAME? and QUIT GAME, ¿SALIR DEL JUEGO? and SALIR DEL JUEGO). pal_table.mjs's letters is the same. */
 static void letters_of(const char *s, char *out, size_t room) {
     size_t n = 0;
 
     for (; *s != 0 && n + 1 < room; s++) {
         char c = *s >= 'a' && *s <= 'z' ? (char)(*s - 'a' + 'A') : *s;
 
-        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+        if (c == '\r' && s[1] >= '0' && s[1] <= '9' && s[2] >= '0' && s[2] <= '9') {
+            s += 2;
+            continue;
+        }
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '?') {
             out[n++] = c;
         }
     }
@@ -180,16 +187,17 @@ static void read_own_table(void) {
         memcmp(foot + 20, PAL_TABLE_MAGIC, 8) != 0) {
         return;
     }
-    /* version 1: the files' table, its count; 2: the languages' table and its count before them; 3: where the words are, before that */
+    /* version 1: the files' table, its count; 2: the languages' table and its count before them; 3: where the words are, before that;
+       4 and 5: the same as 3, its words those of PalStrings then (4: each with a home, and the aliases; 5: the hub's too) */
     version = (int32_t)le32(foot + 16);
     count = (int32_t)le32(foot + 12);
     footer = version == 1 ? 16 : version == 2 ? 20 : 28;
-    if (version >= 2 && version <= 3) {
+    if (version >= 2 && version <= PAL_TABLE_VERSION) {
         langs = (int32_t)le32(foot + 8);
     } else if (version != 1) {
         return;
     }
-    if (version == 3) {
+    if (version >= 3) {
         words_sector = le32(foot);
         words_size = le32(foot + 4);
     }
@@ -246,6 +254,9 @@ static void read_own_table(void) {
     free(table);
     free(was);
     read_words(words_sector, words_size);
+    if (NumWords != 0 && NumWords != PalStringCount) {
+        printf("data: its words are an older build's, so some stay English: made again from the disc, they're all there\n");
+    }
     put_right(count);
     Converted = 1;
     printf("data: made from the European disc, its own table of %d files%s\n", (int)count, Languages ? ", and its five languages" : "");
@@ -265,9 +276,35 @@ void pal_text_second(const char *english) {
     }
 }
 
+/* Of the words whose English is the string, the one drawn here: the loaded overlay's (each set's home, PalStrings), else the program's or
+   the engine's, else the first; skip of them passed over first (pal_text_second). -1 for none. how: 0 the English itself, 1 its letters,
+   2 its letters with PRESS before the European's, 3 the European's with BATTLE after it. */
+static int best_word(const char *english, const char *key, int how, int skip) {
+    int i, here = overlay_loaded(), first = -1, shared = -1, own = -1, homes = PalStringCount == NumWords;
+
+    for (i = 0; i < NumWords; i++) {
+        int match = how == 0 ? strcmp(WordSet[i][0], english) == 0
+                  : how == 1 ? strcmp(WordLetters[i], key) == 0
+                  : how == 2 ? strcmp(WordLetters[i], key + 5) == 0
+                             : strcmp(WordLetters[i], key) == 0;
+
+        if (!match || skip-- > 0) {
+            continue;
+        }
+        first = first < 0 ? i : first;
+        if (homes && own < 0 && PalStrings[i].home == here && here >= 0) {
+            own = i;
+        }
+        if (homes && shared < 0 && (PalStrings[i].home == -1 || PalStrings[i].home == 991)) {
+            shared = i;
+        }
+    }
+    return own >= 0 ? own : shared >= 0 ? shared : first;
+}
+
 const char *pal_text(const char *english) {
     char key[64];
-    int L = settings()->language, i, skip = 0;
+    int L = settings()->language, i, skip = 0, w;
 
     if (NumWords == 0 || english == NULL || L <= 0 || L >= PAL_LANGUAGES || !Languages) {
         return english;
@@ -281,31 +318,31 @@ const char *pal_text(const char *english) {
     for (i = 0; i < 8 && Seconds[i] != NULL; i++) {
         skip |= Seconds[i] == english;
     }
-    for (i = 0; i < NumWords; i++) {
-        if (strcmp(WordSet[i][0], english) == 0 && skip-- <= 0) {
-            return WordSet[i][L][0] != 0 ? WordSet[i][L] : english;
-        }
+    if ((w = best_word(english, NULL, 0, skip)) >= 0) {
+        return WordSet[w][L][0] != 0 ? WordSet[w][L] : english;
     }
     /* the European English is spaced and stopped a little otherwise: by its letters */
     letters_of(english, key, sizeof(key));
-    for (i = 0; key[0] != 0 && i < NumWords; i++) {
-        if (strcmp(WordLetters[i], key) == 0) {
-            return WordSet[i][L][0] != 0 ? WordSet[i][L] : english;
-        }
+    if (key[0] != 0 && (w = best_word(english, key, 1, 0)) >= 0) {
+        return WordSet[w][L][0] != 0 ? WordSet[w][L] : english;
     }
     /* and the USA's with PRESS before the European English (PRESS LEFT - RIGHT TO CHANGE ARENA: LEFT - RIGHT TO CHANGE ARENA) */
-    for (i = 0; strncmp(key, "PRESS", 5) == 0 && key[5] != 0 && i < NumWords; i++) {
-        if (strcmp(WordLetters[i], key + 5) == 0) {
-            return WordSet[i][L][0] != 0 ? WordSet[i][L] : english;
-        }
+    if (strncmp(key, "PRESS", 5) == 0 && key[5] != 0 && (w = best_word(english, key, 2, 0)) >= 0) {
+        return WordSet[w][L][0] != 0 ? WordSet[w][L] : english;
     }
     /* and with BATTLE after it: the USA's PRESS ü BUTTON TO START BATTLE is the European's battle start line, the first of its two */
     if (strlen(key) > 6 && strcmp(key + strlen(key) - 6, "BATTLE") == 0) {
         key[strlen(key) - 6] = 0;
-        for (i = 0; i < NumWords; i++) {
-            if (strcmp(WordLetters[i], key) == 0) {
-                return WordSet[i][L][0] != 0 ? WordSet[i][L] : english;
-            }
+        if ((w = best_word(english, key, 3, 0)) >= 0) {
+            return WordSet[w][L][0] != 0 ? WordSet[w][L] : english;
+        }
+    }
+    /* and the USA's strings the European English words otherwise, by the generator's pairing (pal_table.mjs, PalAliases: complete each
+       hub to unlock further levels for COMPLETE EACH WARP ROOM...) */
+    for (i = 0; PalStringCount == NumWords && i < PalAliasCount; i++) {
+        if (strcmp(PalAliases[i].usa, english) == 0) {
+            w = PalAliases[i].word;
+            return w >= 0 && w < NumWords && WordSet[w][L][0] != 0 ? WordSet[w][L] : english;
         }
     }
     return english;

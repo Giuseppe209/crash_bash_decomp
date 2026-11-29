@@ -54,11 +54,26 @@ typedef struct PalString {
     int32_t sector;
     uint32_t size;
     uint32_t offs[PAL_LANGUAGES];
+    int32_t home; /* the USA archive entry of the overlay it is from (991 the engine, -1 the program): pal_text prefers one of the loaded overlay */
+    int32_t scrambled; /* 1: its overlay's first PAL_SCRAMBLED bytes are scrambled on the disc (the hub's words): read_word puts them right */
 } PalString;
+
+/* the scrambled overlays' first bytes: each XORed with PAL_SCRAMBLE_EVEN at an even offset of the file, PAL_SCRAMBLE_ODD at an odd one */
+#define PAL_SCRAMBLED 0x2000
+#define PAL_SCRAMBLE_EVEN 0x28
+#define PAL_SCRAMBLE_ODD 0xE7
 
 /* paltable.c, made by port/pal_table.mjs */
 extern const PalString PalStrings[];
 extern const int PalStringCount;
+/* A USA string of the port's whose English the European disc words otherwise (complete each hub... for COMPLETE EACH WARP ROOM...),
+   and the word (PalStrings' index) that's its translation: pal_table.mjs pairs them by their words */
+typedef struct PalAlias {
+    const char *usa;
+    int32_t word;
+} PalAlias;
+extern const PalAlias PalAliases[];
+extern const int PalAliasCount;
 extern const PalLanguageFile PalLanguageFiles[];
 extern const int PalLanguageFileCount;
 extern const PalGlyph PalGlyphs[];
@@ -103,6 +118,10 @@ uint8_t *pal_put_right(int entry, const uint8_t *bytes, uint32_t size, int langu
    back (-1: none); themselves with the USA's data */
 int pal_mainmenu_picture(int usa);
 int pal_mainmenu_usa(int picture);
+/* A warp room's screen in the European warp room models, which have each screen once for each language: room 0 to 4's door 0 to 3's
+   mesh, or its blank screen's map entity (door 4), as the European engine's table has it (PalWarpFrames); USA, the USA's number of it */
+int pal_warp_frame(int room, int door, int usa);
+extern const int32_t PalWarpFrames[5][5];
 
 /* Whether a file is one made by pal_convert, or a European CRASHBSH.DAT as it is on the disc */
 int pal_is_converted(const char *path);
@@ -114,7 +133,8 @@ void pal_font_glyphs(int16_t *lookup, uint8_t *flags);
 
 /* A converted file ends with its table: the last bytes, PAL_TABLE_MAGIC, after the table's size; version 2 has the languages' too, and
    3 where the words are (archive.c) */
-#define PAL_TABLE_VERSION 3 /* 3: the words too */
+#define PAL_TABLE_VERSION 5 /* 3: the words too; 4: the words of every overlay, each with its home, and the aliases (pal_table.mjs); 5: the
+                              scrambled overlays' words (the hub's) */
 #define PAL_TABLE_MAGIC "CBUSAIDX"
 
 #endif

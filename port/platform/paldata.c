@@ -206,8 +206,17 @@ static int read_word(PalRead read, void *ctx, const uint8_t *exe, size_t exe_siz
         if (s->offs[lang] >= s->size || !read(ctx, (uint64_t)s->sector * SECTOR + s->offs[lang], buf, want)) {
             return 0;
         }
-        for (n = 0; n + 1 < room && n < want && buf[n] != 0; n++) {
-            out[n] = (char)buf[n];
+        for (n = 0; n + 1 < room && n < want; n++) {
+            size_t at = s->offs[lang] + n;
+            uint8_t c = buf[n];
+
+            if (s->scrambled && at < PAL_SCRAMBLED) {
+                c ^= (at & 1) ? PAL_SCRAMBLE_ODD : PAL_SCRAMBLE_EVEN;
+            }
+            if (c == 0) {
+                break;
+            }
+            out[n] = (char)c;
         }
     }
     out[n] = 0;
@@ -486,6 +495,10 @@ uint8_t *pal_put_right(int entry, const uint8_t *bytes, uint32_t size, int langu
 
 int pal_mainmenu_picture(int usa) {
     return archive_from_europe() && usa >= 0 && usa < PAL_PICTURES_COUNT && PalPicturesOrder[usa] >= 0 ? PalPicturesOrder[usa] : usa;
+}
+
+int pal_warp_frame(int room, int door, int usa) {
+    return archive_from_europe() && room >= 0 && room < 5 && door >= 0 && door < 5 ? PalWarpFrames[room][door] : usa;
 }
 
 int pal_mainmenu_usa(int picture) {

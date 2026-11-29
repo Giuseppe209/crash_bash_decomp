@@ -312,8 +312,15 @@ console.log(`the font: ${accents.size} letters past the USA's, on its two pages`
    player's disc, and the game draws a translation in place of the English it matches (paldata.c, pal_text). */
 const ENGINE_ENTRY = 1348, OVERLAY_ENTRIES = [848, ...Array.from({ length: 13 }, (_, i) => 1077 + i)];
 if (pal[ENGINE_ENTRY][1] !== 374020) throw new Error("the European engine isn't the archive's file " + ENGINE_ENTRY);
+/* Some European overlays (the hub's, 1082, and four others) have their first 0x2000 bytes, the hub's words among them, scrambled: each
+   byte XORed with 0x28 at an even offset and 0xE7 at an odd one (the game puts them right as they load; zeros read 28 E7). Those are
+   read unscrambled, and their words marked so (PalString's scrambled; paldata.c's read_word unscrambles them the same way). */
+const SCRAMBLED = 0x2000, SCRAMBLE_KEY = [0x28, 0xe7];
+const isScrambled = b => { let x = 0, z = 0; for (let i = 0; i + 1 < Math.min(b.length, SCRAMBLED); i += 2) { if (b[i] === 0x28 && b[i + 1] === 0xe7) x++; if (b[i] === 0 && b[i + 1] === 0) z++; } return x > 64 && x > 4 * z; };
+const unscramble = b => { const c = Buffer.from(b); for (let i = 0; i < Math.min(c.length, SCRAMBLED); i++) c[i] ^= SCRAMBLE_KEY[i & 1]; return c; };
 const blobs = [{ id: -1, bytes: palExe, base: 0x80010000 - 0x800 }, { id: ENGINE_ENTRY, bytes: P(ENGINE_ENTRY), base: 0x8007A498 },
-    ...OVERLAY_ENTRIES.map(e => ({ id: e, bytes: P(e), base: 0x800B29B8 }))];
+    ...OVERLAY_ENTRIES.map(e => isScrambled(P(e)) ? { id: e, bytes: unscramble(P(e)), base: 0x800B29B8, scrambled: true } : { id: e, bytes: P(e), base: 0x800B29B8 })];
+console.log(`scrambled overlays: ${blobs.filter(b => b.scrambled).map(b => b.id).join(' ')}`);
 /* The mode text's roots (modetext.c): the European mode text files load 0x50 later than the USA's (their pointers say where), and its
    engine has a table for each language of where each game mode's pause and rules menus start in its file (45 pointers, 0 for none),
    where the USA has one. The game reads the English (the same on every machine) and draws the language's strings, found by walking
@@ -401,7 +408,10 @@ const msgs = new Map();
 const sure = new Set(); /* words the record lists and the language arrays gave: no run of five strings' filter takes them back */
 const pendingList = new Set(); /* messages that may be the middle of a list: checked against the game's English, below */
 const messageAt = new Set(); /* where each message set's table is */ /* English -> { blob, offs[5] } */
-const keep = (en, tr) => { if (!msgs.has(en.s) && tr.every(x => x.b === en.b)) msgs.set(en.s, { blob: en.b.id, offs: [en.o, ...tr.map(x => x.o)] }); };
+/* a set's key: its file and its English (the same English can be two words: PRESS ü TO START is a battle's in the title menus and a
+   challenge's in the hub, each its own translation), and the English back from a key */
+const K = (blob, en) => blob + '\u0003' + en, E = key => key.slice(key.indexOf('\u0003') + 1);
+const keep = (en, tr) => { if (!msgs.has(K(en.b.id, en.s)) && tr.every(x => x.b === en.b)) msgs.set(K(en.b.id, en.s), { blob: en.b.id, offs: [en.o, ...tr.map(x => x.o)] }); };
 /* menus first: a table of five pointers to five arrays of strings is surer than five strings in a row, which a menu's own English
    array looks like too */
 for (const pass of ['menus', 'messages']) {
@@ -415,12 +425,12 @@ for (const pass of ['menus', 'messages']) {
                     /* not the middle of a list: the pointer before it to the string right before it, an English one (EASY, MEDIUM, HARD
                        and the other languages' after them looked like a message from HARD on) */
                     const before = q >= 4 ? stringAt(c.bytes.readUInt32LE(q - 4), c) : null;
-                    const mine = !msgs.has(str[0].s);
+                    const mine = !msgs.has(K(str[0].b.id, str[0].s));
                     keep(str[0], str.slice(1));
                     messageAt.add(c.id + ':' + q);
                     /* a set right after another set is a run of messages (EXIT after the sound settings); one inside a list isn't */
                     if (mine && before !== null && before.b === str[0].b && ((before.end + 4) & ~3) === str[0].o && /^[ -~]*$/.test(before.s)) {
-                        pendingList.add({ en: str[0].s, at: c.id + ':' + (q - 20) });
+                        pendingList.add({ en: K(str[0].b.id, str[0].s), at: c.id + ':' + (q - 20) });
                     }
                 }
                 continue;
@@ -441,6 +451,8 @@ for (const pass of ['menus', 'messages']) {
 /* Only the words the USA game's code has a language table for (its Lang... tables, each a pointer for each language that the USA's all
    point at its English): their strings, followed through the tables and the arrays and structures of strings they point at. A set whose
    English is one of those, by its letters (the European English is spaced and stopped a little otherwise), is kept. */
+/* every C file of the port's game, by path */
+const portCFiles = (() => { const all = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.c')) all.push(p); } }; walk(path.join(ROOT, 'port/game')); return all; })();
 const cSource = (() => { const all = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.c')) all.push(fs.readFileSync(p, 'utf8')); } }; walk(path.join(ROOT, 'port/game')); return all.join('\n'); })();
 const unescape = s => s.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\"/g, '"').replace(/\\x([0-9A-Fa-f]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\([0-7]{1,3})/g, (_, o) => String.fromCharCode(parseInt(o, 8))).replace(/\\\\/g, '\\'); /* and octal: "PRESS \374 BUTTON TO SAVE" */
 /* a string's definition, with its size or none, to its first zero (some keep the bytes the disc has after it) */
@@ -457,11 +469,12 @@ const follow = (name, depth) => {
 };
 for (const m of cSource.matchAll(/\b(Lang\w+|PauseMenuSetsByLang)\s*\[[^\]]*\]\s*=/g)) follow(m[1], 0);
 /* and the menus' own words: the strings the title menus, the game's flow and the pause menus define */
-for (const file of ['overlays/titles/titles.c', 'overlays/engine/gameflow.c', 'overlays/engine/pause.c']) {
-    for (const m of fs.readFileSync(path.join(ROOT, 'port/game', file), 'utf8').matchAll(/\b(\w+)\[\w*\]\s*=\s*"((?:[^"\\]|\\.)*)"/g)) langKeys.add(unescape(m[2]).split('\0')[0]);
+for (const file of portCFiles) {
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/\b(\w+)\[\w*\]\s*=\s*"((?:[^"\\]|\\.)*)"/g)) langKeys.add(unescape(m[2]).split('\0')[0]);
 }
 for (const [name, s] of stringDefs) if (/^PauseText/.test(name)) langKeys.add(s);
-const letters = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+/* (archive.c's letters_of: no layout code, \r and two digits; a question mark kept, a question being another word than its row) */
+const letters = s => s.replace(/\r\d\d/g, '').toUpperCase().replace(/[^A-Z0-9?]/g, '');
 const langLetters = new Set([...langKeys].map(letters).filter(l => l.length > 0));
 /* one of the game's words: by its letters, or the USA's with PRESS before it (the European English says LEFT - RIGHT TO CHANGE ARENA
    where the USA's says PRESS LEFT - RIGHT...; archive.c's pal_text matches so too) */
@@ -478,7 +491,7 @@ console.log(`the words the USA code has language tables for: ${langKeys.size}`);
             const ptr = [0, 1, 2, 3, 4].map(k => c.bytes.readUInt32LE(q + 4 * k));
             if (ptr[0] === ptr[1] && ptr[0] === ptr[2]) continue;
             const str = ptr.map(p => stringAt(p, c));
-            if (str.some(x => x === null) || str.some(x => x.b !== str[0].b) || !isKey(str[0].s) || msgs.has(str[0].s)) continue;
+            if (str.some(x => x === null) || str.some(x => x.b !== str[0].b) || !isKey(str[0].s) || msgs.has(K(str[0].b.id, str[0].s))) continue;
             const others = str.slice(1).filter((x, k) => ptr[k + 1] !== ptr[0]);
             if (others.length < 3 || others.some(x => langKeys.has(x.s) || langLetters.has(letters(x.s)))) continue;
             keep(str[0], str.slice(1));
@@ -512,8 +525,8 @@ console.log(`the words the USA code has language tables for: ${langKeys.size}`);
                 const str = lists.map(l => stringAt(l[k].d, c));
                 if (str.some(x => x === null) || str.some(x => x.b !== str[0].b) || !isKey(str[0].s)) continue;
                 /* surer than a run of five strings, which a menu's English list looks like: it takes the word's place */
-                msgs.set(str[0].s, { blob: str[0].b.id, offs: str.map(x => x.o) });
-                sure.add(str[0].s);
+                msgs.set(K(str[0].b.id, str[0].s), { blob: str[0].b.id, offs: str.map(x => x.o) });
+                sure.add(K(str[0].b.id, str[0].s));
                 found++;
             }
         }
@@ -549,8 +562,8 @@ console.log(`the words the USA code has language tables for: ${langKeys.size}`);
                 if (Math.max(...offs) - Math.min(...offs) > 0x400 || rows[0].some(x => x.o > Math.min(...rows.slice(1).flat().map(y => y.o)))) continue;
                 rows[0].forEach((x, k) => {
                     const before = rows[0].slice(0, k).filter(y => y.s === x.s).length;
-                    msgs.set(x.s + '\u0001'.repeat(before), { blob: c.id, offs: rows.map(r => r[k].o) });
-                    sure.add(x.s + '\u0001'.repeat(before));
+                    msgs.set(K(c.id, x.s + '\u0001'.repeat(before)), { blob: c.id, offs: rows.map(r => r[k].o) });
+                    sure.add(K(c.id, x.s + '\u0001'.repeat(before)));
                     found++;
                 });
             }
@@ -558,33 +571,129 @@ console.log(`the words the USA code has language tables for: ${langKeys.size}`);
     }
     console.log(`the words in arrays of each language's few: ${found} (the USA's arrays: ${usaRows.length})`);
 }
-for (const [en] of [...msgs]) if ((!langKeys.has(en) && !isKey(en)) || !/[A-Za-z]/.test(en)) msgs.delete(en); /* (and no numbers: <090%>) */
+/* The game's strings the European English words otherwise (complete each hub to unlock further levels: COMPLETE EACH WARP ROOM TO
+   UNLOCK FURTHER LEVELS): each paired with the set whose English has the most of its words, three at least and three in five of them
+   all, and the same numbers; archive.c's pal_text gives that set's words for it, last (PalAliases) */
+const wordsOf = t => new Set(t.replace(/\r\d\d/g, ' ').toUpperCase().replace(/[^A-Z0-9 \n]/g, ' ').split(/\s+/).filter(w => w.length > 1));
+const numbersOf = t => (t.replace(/\r\d\d/g, '').match(/\d+/g) || []).join(',');
+const matched = new Set([...msgs.keys()].map(k => letters(E(k))));
+const aliases = [];
+for (const u of langKeys) {
+    const lu = letters(u);
+    if (lu.length === 0 || matched.has(lu) || matched.has(lu.replace(/^PRESS/, ''))) continue;
+    const wu = wordsOf(u);
+    if (wu.size < 4) continue;
+    let best = null, second = 0;
+    for (const key of msgs.keys()) {
+        const en = E(key), we = wordsOf(en);
+        if (numbersOf(en) !== numbersOf(u)) continue;
+        const both = [...wu].filter(w => we.has(w)).length, score = both / new Set([...wu, ...we]).size;
+        if (both < 3) continue;
+        if (best === null || score > best.score) { second = best ? best.score : second; best = { key, score }; } else if (score > second) second = score;
+    }
+    if (best !== null && best.score >= 0.6 && best.score > second) aliases.push({ usa: u, key: best.key });
+}
+const aliasKeys = new Set(aliases.map(a => a.key));
+for (const [key] of [...msgs]) { const en = E(key); if (((!langKeys.has(en) && !isKey(en)) && !aliasKeys.has(key)) || !/[A-Za-z]/.test(en)) msgs.delete(key); } /* (and no numbers: <090%>) */
 /* not in the middle of a list of the game's English, nor with German where French or Spanish should be */
-for (const [en, v] of [...msgs]) {
-    const b = blobs.find(x => x.id === v.blob), tr = v.offs.slice(1).map(o => cstr(b.bytes, o).s);
+for (const [key, v] of [...msgs]) {
+    const en = E(key), b = blobs.find(x => x.id === v.blob), tr = v.offs.slice(1).map(o => cstr(b.bytes, o).s);
     const german = s => /[ÄÖÜäöüß]/.test(s.replace(/ü (BUTTON|TASTE)|ü-TASTE|TOUCHE ü|TECLA ü|PULSA ü|TASTO ü|ü/g, ''));
     /* and four languages that start alike where the English doesn't are four of one language's messages, not a translation */
     const first = s => s.trim().split(/[\s|]+/).filter(Boolean)[0] ?? '';
     const alike = tr.every(s => first(s) === first(tr[0])) && first(tr[0]) !== first(en) && first(tr[0]).length > 1;
-    if (german(tr[0]) || german(tr[3]) || alike) msgs.delete(en);
+    if (german(tr[0]) || german(tr[3]) || alike) msgs.delete(key);
 }
 for (const { en, at } of pendingList) {
     const v = msgs.get(en);
     if (v === undefined || messageAt.has(at) || sure.has(en)) continue;
     const b = blobs.find(x => x.id === v.blob), prev = (() => { let o = v.offs[0] - 2; while (o > 0 && b.bytes[o - 1] !== 0) o--; return cstr(b.bytes, o).s; })();
-    if (langKeys.has(prev)) msgs.delete(en);
+    if (langKeys.has(prev)) msgs.delete(en); /* (en is the set's key here) */
 }
 /* and not a list of the game's English names one after another (the level names, the modes'), whose "translations" are the next ones */
-for (const [en, v] of [...msgs]) {
-    const b = blobs.find(x => x.id === v.blob);
-    if (v.offs.slice(1).some(o => { const s = cstr(b.bytes, o).s; return s !== en && langKeys.has(s); })) msgs.delete(en);
+for (const [key, v] of [...msgs]) {
+    const en = E(key), b = blobs.find(x => x.id === v.blob);
+    if (v.offs.slice(1).some(o => { const s = cstr(b.bytes, o).s; return s !== en && langKeys.has(s); })) msgs.delete(key);
 }
-const palStrings = [...msgs.entries()];
+/* The hub's lock message (COMPLETE ALL CHALLENGES TO UNLOCK THIS LEVEL) is a word out in the European hub: its English runs into the
+   French with no zero between them, and its table of five pointers starts at the English, so the French game draws the German, the
+   German the English again (a second copy), the Italian a placeholder ("SP COMPLETE ALL...") and the Spanish nothing. The disc has no
+   Italian or Spanish for it. So the set: the second, whole English copy; the French where the first English ends; the German; and the
+   English for the other two, as nothing in the game drawn in them is better (pal_text gives a language's string even when it's the
+   English). */
+{
+    const LOCK = 'COMPLETE ALL CHALLENGES\nTO UNLOCK THIS LEVEL', hub = blobs.find(b => b.scrambled && b.bytes.includes(LOCK, 0, 'latin1'));
+    if (hub !== undefined && langKeys.has(LOCK)) {
+        const first = hub.bytes.indexOf(LOCK, 0, 'latin1'), fr = first + LOCK.length;
+        const ptr = Buffer.alloc(4);
+        ptr.writeUInt32LE(hub.base + first);
+        const table = hub.bytes.indexOf(ptr);
+        const de = table >= 0 ? hub.bytes.readUInt32LE(table + 4) - hub.base : -1, again = table >= 0 ? hub.bytes.readUInt32LE(table + 8) - hub.base : -1;
+        if (hub.bytes[fr] !== 0 && de > 0 && de < hub.bytes.length && again > 0 && again < hub.bytes.length && cstr(hub.bytes, again).s === LOCK &&
+            /[A-Z]/.test(cstr(hub.bytes, fr).s) && /[ÄÖÜ]/.test(cstr(hub.bytes, de).s)) {
+            msgs.set(K(hub.id, LOCK), { blob: hub.id, offs: [again, fr, de, again, again] });
+        } else {
+            console.log("the hub's lock message isn't as this expects: it stays English");
+        }
+    }
+}
+const palKeys = [...msgs.keys()];
+const palStrings = [...msgs.entries()].map(([key, v]) => [E(key), v]);
+const palAliases = aliases.filter(a => msgs.has(a.key)).map(a => ({ usa: a.usa, word: palKeys.indexOf(a.key) }));
+console.log(`the game's strings worded otherwise in the European English: ${palAliases.length}`);
+if (process.env.PAL_ALIASES) for (const a of palAliases) console.log('  ' + JSON.stringify(a.usa) + ' = ' + JSON.stringify(palStrings[a.word][0]));
+/* Each set's home: the USA archive entry of the overlay its European file is (the port's overlay whose strings it has most of), the
+   engine's (991) or -1 for the program; archive.c's pal_text prefers the set whose home is loaded */
+const usaOverlays = [...fs.readFileSync(path.join(ROOT, 'port/platform/overlay_list.h'), 'utf8').matchAll(/OVL\((\w+), (\d+)\)/g)].map(m => ({ name: m[1], entry: +m[2] }));
+const homeOf = new Map([[-1, -1], [ENGINE_ENTRY, 991]]);
+for (const id of OVERLAY_ENTRIES) {
+    const bytes = blobs.find(b => b.id === id).bytes.toString('latin1');
+    let best = null;
+    for (const o of usaOverlays) {
+        const dir = path.join(ROOT, 'port/game/overlays', o.name);
+        if (!fs.existsSync(dir)) continue;
+        const src = fs.readdirSync(dir).filter(n => n.endsWith('.c')).map(n => fs.readFileSync(path.join(dir, n), 'utf8')).join('\n');
+        const strs = [...new Set([...src.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => unescape(m[1]).split('\0')[0]).filter(x => x.length >= 8 && /[A-Z]{3}/.test(x)))];
+        const hits = strs.filter(x => bytes.includes(x)).length;
+        if (process.env.PAL_HOMES) (globalThis.homeDbg ??= []).push(id + " " + o.name + " " + hits + "/" + strs.length);
+        if (best === null || hits > best.hits) best = { entry: o.entry, name: o.name, hits };
+    }
+    homeOf.set(id, best && best.hits >= 10 ? best.entry : -2);
+    if (process.env.PAL_HOMES) console.log(globalThis.homeDbg.filter(x => x.startsWith(id + " ")).filter(x => !x.includes(" 0/")).join("; "));
+    console.log(`  European overlay ${id}: ${best && best.hits > 0 ? best.name + ' (' + best.hits + ' strings)' : 'none found'}`);
+}
 if (process.env.PAL_WORDS_LIST) console.log(palStrings.map(([en]) => en).join(' | '));
 console.log(`the words: ${palStrings.length} English strings with their four languages (${palStrings.filter(([, v]) => v.blob === -1).length} in the program, which only a disc image has)`);
-if (!['SELECT A GAME SAVE', 'CONTINUE', 'QUIT GAME', 'EXIT'].every(s => msgs.has(s))) throw new Error("the European code's words weren't found: " + ['SELECT A GAME SAVE', 'CONTINUE', 'QUIT GAME', 'EXIT'].filter(s => !msgs.has(s)).join(', '));
-console.log('  CONTINUE ->', msgs.get('CONTINUE').offs.slice(1).map(o => cstr(blobs.find(b => b.id === msgs.get('CONTINUE').blob).bytes, o).s).join(' | '));
+if (process.env.PAL_SHOW) for (const [en, v] of palStrings) if (new RegExp(process.env.PAL_SHOW).test(en)) { const b = blobs.find(x => x.id === v.blob); console.log("  [" + v.blob + "] " + JSON.stringify(en) + " -> es " + JSON.stringify(cstr(b.bytes, v.offs[4]).s) + " fr " + JSON.stringify(cstr(b.bytes, v.offs[1]).s)); }
+const hasEn = w => palStrings.some(([en]) => en === w), firstOf = w => palStrings.find(([en]) => en === w)[1];
+if (!['SELECT A GAME SAVE', 'CONTINUE', 'QUIT GAME', 'EXIT'].every(hasEn)) throw new Error("the European code's words weren't found: " + ['SELECT A GAME SAVE', 'CONTINUE', 'QUIT GAME', 'EXIT'].filter(w => !hasEn(w)).join(', '));
+console.log('  CONTINUE ->', firstOf('CONTINUE').offs.slice(1).map(o => cstr(blobs.find(b => b.id === firstOf('CONTINUE').blob).bytes, o).s).join(' | '));
 
+/* a C string literal's insides: octal for what isn't plain (the button icons' \374...) */
+/* The warp rooms' screens: the European warp room models have each screen's mesh once for each of its languages (English, Japanese, then
+   English, French, German, Italian, Spanish: seven where the USA's have two), so its meshes have other numbers. The game's warp room
+   table (the engine's WarpRooms: each room's doors' screen meshes, and its blank screen's map entity) is the European engine's own there;
+   the hub draws a room's screen by it (hubcore.c, pal_warp_frame). Found by its rooms' numbers, 0x21 to 0x25, four doors each, and its
+   doors' rooms the USA table's. */
+const warpFrames = (() => {
+    const usaTable = fs.readFileSync(path.join(ROOT, 'port/game/overlays/engine/gameflow.c'), 'utf8');
+    const usaDoors = [1, 2, 3, 4, 5].map(r => [...usaTable.match(new RegExp(`WarpRoom${r}Doors\\[4\\] = \\{([^;]*)\\};`))[1].matchAll(/\{\s*(0x[0-9A-F]+),\s*(0x[0-9A-F]+)\s*\}/gi)].map(m => [Number(m[1]), Number(m[2])]));
+    const eng = blobs.find(b => b.id === ENGINE_ENTRY), b = eng.bytes, found = [];
+    for (let o = 0; o + 100 <= b.length; o += 4) {
+        if (![0, 1, 2, 3, 4].every(k => b.readUInt32LE(o + 20 * k) === 0x21 + k && b.readUInt32LE(o + 20 * k + 8) === 4)) continue;
+        const rooms = [0, 1, 2, 3, 4].map(k => {
+            const doors = b.readUInt32LE(o + 20 * k + 12) - eng.base;
+            if (doors < 0 || doors + 32 > b.length) return null;
+            const d = [0, 1, 2, 3].map(j => [b.readUInt32LE(doors + 8 * j), b.readUInt32LE(doors + 8 * j + 4)]);
+            return d.every(([f], j) => (f & 0xF000) === 0x2000 && d[j][1] === usaDoors[k][j][1]) ? [...d.map(([f]) => f), b.readUInt32LE(o + 20 * k + 16)] : null;
+        });
+        if (rooms.every(r => r !== null && (r[4] & 0xF000) === 0x5000)) found.push(rooms);
+    }
+    if (found.length !== 1) throw new Error(`the European warp room table: ${found.length} found, not 1`);
+    console.log(`the warp rooms' screens: ${found[0].map(r => r.map(f => f.toString(16)).join(' ')).join(', ')}`);
+    return found[0];
+})();
+const cEscape = t => [...t].map(ch => { const c = ch.charCodeAt(0); return c === 92 ? '\\\\' : c === 34 ? '\\"' : c === 10 ? '\\n' : c === 13 ? '\\r' : c < 0x20 || c > 0x7E ? '\\' + c.toString(8).padStart(3, '0') : ch; }).join('');
 const crc = zlib.crc32(palDat) >>> 0;
 const kinds = { copy: 'PAL_COPY', font: 'PAL_FONT', interface: 'PAL_INTERFACE', none: 'PAL_NONE', pictures: 'PAL_PICTURES' };
 let c = `/* The European disc's (SCES-02834) files as the USA game has them: made by port/pal_table.mjs from both discs, numbers only. Each USA
@@ -648,9 +757,19 @@ const int PalGlyphCount = ${accents.size};
    in the European CRASHBSH.DAT of its engine or overlay, or -1 and its size for its program file, then the five offsets in it
    (paldata.c copies them from the player's disc) */
 const PalString PalStrings[] = {
-${palStrings.map(([en, v]) => `    { ${v.blob === -1 ? -1 : pal[v.blob][0]}, ${v.blob === -1 ? palExe.length : pal[v.blob][1]}, { ${v.offs.join(', ')} } }, /* ${JSON.stringify(en).slice(1, -1).replace(/\*\//g, '* /').slice(0, 60)} */`).join('\n')}
+${palStrings.map(([en, v]) => `    { ${v.blob === -1 ? -1 : pal[v.blob][0]}, ${v.blob === -1 ? palExe.length : pal[v.blob][1]}, { ${v.offs.join(', ')} }, ${homeOf.get(v.blob) ?? -2}, ${blobs.find(b => b.id === v.blob).scrambled ? 1 : 0} }, /* ${JSON.stringify(en).slice(1, -1).replace(/\*\//g, '* /').slice(0, 60)} */`).join('\n')}
 };
 const int PalStringCount = ${palStrings.length};
+/* the game's strings the European English words otherwise, and the word that's each one's (archive.c's pal_text, last) */
+const PalAlias PalAliases[] = {
+${palAliases.map(x => `    { "${cEscape(x.usa)}", ${x.word} },`).join('\n')}
+    { 0, -1 },
+};
+const int PalAliasCount = ${palAliases.length};
+/* each warp room's doors' screen meshes and its blank screen's map entity in the European warp room models (hubcore.c, pal_warp_frame) */
+const int32_t PalWarpFrames[5][5] = {
+${warpFrames.map(r => `    { ${r.map(f => '0x' + f.toString(16).toUpperCase()).join(', ')} },`).join('\n')}
+};
 `;
 fs.writeFileSync(path.join(ROOT, 'port/platform/paltable.c'), c);
 console.log(`port/platform/paltable.c: ${ENTRIES} files, the font's ${fontOrder.length} glyphs, the interface's ${ifaceOrder.length} pictures; European CRASHBSH.DAT ${palDat.length} bytes, CRC ${crc.toString(16)}`);

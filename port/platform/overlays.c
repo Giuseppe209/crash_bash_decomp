@@ -148,10 +148,18 @@ int overlay_is_code(int entry) {
     return entry == ENGINE_ENTRY;
 }
 
+static int Loaded = -1;
+
+int overlay_loaded(void) {
+    return Loaded;
+}
+
 /* LoadModeOverlay's "load this file into the slot": F names which overlay. */
 void overlay_load(const void *f) {
     int entry = (int)((const DatFile *)f - DatIndex);
     size_t i;
+
+    Loaded = entry;
 
     for (i = 0; i < sizeof(Overlays) / sizeof(Overlays[0]); i++) {
         Overlay *o = &Overlays[i];

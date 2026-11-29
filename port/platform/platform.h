@@ -37,6 +37,8 @@ int archive_language(void);
 unsigned char *archive_language_copy(int entry, int *size);
 /* An English string of the game's in this machine's language, if the European disc has it (archive.c), else itself */
 const char *pal_text(const char *english);
+/* The USA archive entry of the overlay in the game's slot now (titles, hub, a game's), or -1 (overlays.c) */
+int overlay_loaded(void);
 /* A string of the game's that wants the second of two words with the same English (archive.c) */
 void pal_text_second(const char *english);
 void archive_read(int sector, int count, void *buf);
