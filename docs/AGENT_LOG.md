@@ -678,6 +678,13 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: the ball games' computer players (a user's report): `Ark_HeroBot` read two fields through view structs placed
+  wrong on 64-bit, a ball's heading (`EXTmotion.Xa`, read as Ymax) and an orb's `contains` (read past it), so they aimed badly
+  and never went for N.Ballism's orbs. Checked against the original in RetroArch (a copy of tools/playtest with configs/USA's
+  symbols as maps, `build/CrashBash.cue`; GameState.frames doesn't reset between levels): game frames for the same goals were
+  9-22% short before, within the runs' spread after. The Sky Balls red ball stuck in a cart wasn't reproduced. A view that
+  pads by hand (`sizeof(EXT) + N` after fixed bytes) or borrows another struct's offsetof is worth a look elsewhere.
+
 - 2026-11-29: hero packs' start made faster: made models kept on disk (`platform/herocache.c`, HERO_PACKS.md, The cache; off
   in a "+" build, `CRASHBASH_HERO_CACHE=1` to test), lent to the archive instead of copied (`archive_lend`), trimmed to size, and
   each keyframe posed once in `made_write`. 50 heroes: 0.4 s over none from the cache, 3.8 s the first time (was 4.3+), 720 MB peak

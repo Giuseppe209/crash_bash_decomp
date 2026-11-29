@@ -398,14 +398,8 @@ typedef struct ArkenoidSpot {
 extern u16 ArkGrabFrames[];
 
 
-/* Ark_HeroBot: the object lists (HeadOfBalls by next, HeadOfObjects by child). */
-typedef struct ArkenoidAiFux {
-    u8 pad0[0x1A];
-    u16 pad1A;
-    u8 pad1C[sizeof(EXT) + 0x18];
-    s16 mode;
-} ArkenoidAiFux;
-
+/* Ark_HeroBot: the object lists (HeadOfBalls by next, HeadOfObjects by child). A view of an EXTobject (a ball's FUX, its 0x1000)
+ * only: its motion (0x800) is an EXTmotion, whose Xa the PS1 read at this player's 0x16 (64-bit places them apart). */
 typedef struct ArkenoidAiExt {
     u8 pad0[offsetof(EXTobject, player)];
     u16 player;

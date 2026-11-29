@@ -2826,7 +2826,7 @@ void Ark_HeroBot(u32 arg0) {
     EXTengine *e;
     EXTengine *obj;
     EXTengine *eng;
-    ArkenoidAiExt *x;
+    EXTmotion *x;
     ArkenoidAiExt *ext;
     s32 min;
     s32 target;
@@ -2880,7 +2880,8 @@ void Ark_HeroBot(u32 arg0) {
         e = n->Engine;
         if (e != NULL && (ext = (ArkenoidAiExt *)n->FUX) != NULL && ext->status == 1) {
             x = FindExtension((NAS *)n, 0x800);
-            if (x != NULL && ArkBotAimA(arg0, (ArkenoidPos *)&e->XYZ, &pos, x->player) != 0) {
+            /* the ball's heading (the PS1 read it as the 0x16 of its motion, Xa; a view of EXTobject's player read Ymax here) */
+            if (x != NULL && ArkBotAimA(arg0, (ArkenoidPos *)&e->XYZ, &pos, (u16)x->Xa) != 0) {
                 dx = (e->XYZ.x + k) - (pos.x + k);
                 row = e->XYZ.z - pos.z;
                 dx = dx * dx;
@@ -2930,8 +2931,9 @@ void Ark_HeroBot(u32 arg0) {
         }
         for (node = HeadOfObjects; node != NULL; node = node->Object.Child) {
             obj = node->Engine;
-            if (obj != NULL && (ext = (ArkenoidAiExt *)node->FUX) != NULL &&
-                ((ArkenoidAiFux *)ext)->mode == 0x12) {
+            /* an orb, which Create_ArkPickup gives contains 0x12 (the PS1's 0x24 of its object; a view read past it here, and the
+               computer never went for one) */
+            if (obj != NULL && node->FUX != NULL && ((EXTobject *)node->FUX)->contains == 0x12) {
                 eng = Heroes[arg0].hero_eng;
                 dx = eng->XYZ.x - obj->XYZ.x;
                 dx += k;
@@ -2971,7 +2973,7 @@ void Ark_HeroBot(u32 arg0) {
                             x = FindExtension((NAS *)node, 0x800);
                             if (x != NULL) {
                                 at = (ArkenoidPos *)&obj->XYZ;
-                                range = x->player;
+                                range = (u16)x->Xa;
                                 if (ArkBotAimA(target, at, &pos, range) != 0) {
                                     ai->AItimer2 = 0;
                                     ai->TargetPlayer = -1;
