@@ -678,6 +678,10 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: two crashes in the scrolling hero row, from the user's play. A bank let go of mid-load cancelled its finished texture
+  read (`dbase_asload_with_anims_texture_callback` now records the model's read; `loader_cancel`/`loadnode_unlink` unlink at the
+  queue's ends), and `extra_heroes_select_show`'s keep list overran with picks held (sized for 8 + 4 + 8 now; backing out of the
+  select drops its picks). Repro: `--extra-hero 0..3 bobby bob01 bob02 bob03` and scroll right with 12 packs.
 - 2026-11-29: hero packs up to 100 (the user's word): the select's third row scrolls past its end, with arrows (mouse buttons too).
   Heroes are made only when they come into the row or are picked, into eight slots (four on show, four the players have); a make is
   about 0.13 s and a few MB, so 100 at the start was out. `online --heroes` has a case with 12 packs scrolled to the end online.
