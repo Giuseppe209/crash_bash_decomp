@@ -678,6 +678,14 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: a lockstep test against the original (RetroArch paused as play starts, both seeded the same: RandomSeedA/B and
+  GameFrameCount written; the rules page draws a Random a vblank, so seed after it; the port's frame N is the harness's N-8)
+  found InitialiseHeroes clearing AIforward_left/right by their PS1 offsets, which on 64-bit zeroed every computer hero's
+  AItimer1..AIsleep: no initial delay (30-89 frames on the PS1) in any game that counts it (balls, Bash, Ring Ding, Keg Kaboom).
+  Fixed by name. Not finished: in Desert Fox, seeded alike, heroes 0 and 1 still make a different first move at frame 101
+  (Random, TankBotAI and the heroes' places agree there; TA_players was being compared). Swamp/Desert Fox games run ~10%
+  shorter; the modes' re-check after this fix wasn't done.
+
 - 2026-11-29: every non-boss mode's computer players checked against the original (RetroArch, 4 CPUs, configs/USA's symbols
   as maps): game length, or the scores in the timed modes, over 3 line-ups, and 7 to 25 where a mode looked off. All match but
   Swamp Fox and Melt Panic, whose games run some 11% and 26% shorter in the port (the ranges overlap; no code of theirs differs

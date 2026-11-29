@@ -22,8 +22,6 @@ void InitialiseHeroes(void) {
     EXTbotai *ai;
     AiSkill *c;
     GameState *g;
-    u8 *p;
-    u8 *q;
     s32 k;
     u16 ang;
     s32 mask;
@@ -253,20 +251,12 @@ void InitialiseHeroes(void) {
                 ai->TargetXYZ.x = 0;
                 ai->AIinitial_delay = Random(0x3C) + 0x1E;
                 ai->AIsleep = 8;
-                j = 7;
-                p = (u8 *)ai + j;  /* matching: AIforward_left[j] loses the stepped pointer p */
-                do {
-                    p[0x34] = 0;
-                    j--;
-                    p--;
-                } while (j >= 0);
-                j = 7;
-                q = (u8 *)ai + j;  /* matching: as above, for the next array */
-                do {
-                    q[0x3C] = 0;
-                    j--;
-                    q--;
-                } while (j >= 0);
+                /* PC: the two arrays by name. The PS1's code cleared them by their offsets (0x34 and 0x3C, a matching shape), which on
+                 * 64-bit are AItimer1 to AIsleep instead: every computer hero began with no initial delay and no sleep */
+                for (j = 0; j < 8; j++) {
+                    ai->AIforward_left[j] = 0;
+                    ai->AIforward_right[j] = 0;
+                }
             }
         }
         if (h->hero_status != 0x1000) {
