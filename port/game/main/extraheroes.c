@@ -1549,7 +1549,8 @@ static s32 wanted(s32 x, s32 shown) {
 }
 
 s32 extra_heroes_select_show(s32 first, s32 *heroes) {
-    s32 total = extra_heroes_total(), keep[EXTRA_PACKS + 8], nkeep, i, b;
+    /* kept: the players' picks and a test run's (8), the cards (4) and the models loaded (up to EXTRA_PACKS, the cards' and the picks') */
+    s32 total = extra_heroes_total(), keep[8 + EXTRA_CARDS_MAX + EXTRA_PACKS], nkeep, i, b;
 
     if (!extra_heroes_on()) {
         return 0;

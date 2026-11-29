@@ -2140,6 +2140,11 @@ void CharSelectUpdate(void) {
     }
     if (Pads[0].pressed & 0x1000) {
         PlaySfx(0x384, NULL, NULL, 0x1000, 0x1E00, 0);
+        /* PC: the picks made here go with it, so their heroes' slots and models are free when the select's back (a test run's own
+           picks are put back with the game's, extra_heroes_assign) */
+        for (i = 0; i < 4; i++) {
+            extra_hero_pick(i, EXTRA_NONE);
+        }
         extra_heroes_select_leave();
         MenuChainBack();
     }
