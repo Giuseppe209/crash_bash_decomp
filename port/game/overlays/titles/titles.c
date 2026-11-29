@@ -413,6 +413,8 @@ CharCard CharCards[8 + EXTRA_CARDS_MAX] = {
 #define EXTRA_ROW_TITLE 0x46  /* how much lower the title and its band go with the third row there */
 #define EXTRA_ARROW_GAP 8     /* the row's arrows (more heroes that way): from its cards, and how wide one is, in the text's units */
 #define EXTRA_ARROW_W 0x26
+#define EXTRA_COUNT_GAP 4     /* the count of heroes more that way, beside its arrow on the outside, and down from its top */
+#define EXTRA_COUNT_DY 0x0E
 static PlaceRec CharSelectPlaceMore[sizeof(CharSelectPlace) / sizeof(CharSelectPlace[0]) + 2 * EXTRA_CARDS_MAX + 1];
 
 /* How many extra heroes' cards there are on show: as many as there are heroes in the mods that are on, EXTRA_CARDS_MAX at most; with
@@ -2169,11 +2171,25 @@ void CharSelectRender(void) {
         s32 cards = extra_cards(), y = CharCards[EXTRA_CARD].y + 0x18;
 
         if (cards > 0 && char_select_place() != CharSelectPlace && extra_heroes_total() > cards) {
-            if (ExtraFirst > 0) {
-                DrawSysTextScaled(CharCards[EXTRA_CARD].x - EXTRA_ARROW_GAP - EXTRA_ARROW_W, y, "<", 0xD0FF, 2, 1);
+            s32 left = CharCards[EXTRA_CARD].x - EXTRA_ARROW_GAP - EXTRA_ARROW_W;
+            s32 right = CharCards[EXTRA_CARD + cards - 1].x + 0x56 + EXTRA_ARROW_GAP;
+            s32 more[2] = { ExtraFirst, extra_heroes_total() - ExtraFirst - cards }, side;
+
+            if (more[0] > 0) {
+                DrawSysTextScaled(left, y, "<", 0xD0FF, 2, 1);
             }
-            if (ExtraFirst + cards < extra_heroes_total()) {
-                DrawSysTextScaled(CharCards[EXTRA_CARD + cards - 1].x + 0x56 + EXTRA_ARROW_GAP, y, ">", 0xD0FF, 2, 1);
+            if (more[1] > 0) {
+                DrawSysTextScaled(right, y, ">", 0xD0FF, 2, 1);
+            }
+            /* and beside each, how many more heroes there are that way */
+            for (side = 0; side < 2; side++) {
+                char n[8];
+
+                if (more[side] > 0) {
+                    snprintf(n, sizeof(n), "%d", more[side]);
+                    DrawSysTextScaled(side == 0 ? left - EXTRA_COUNT_GAP - SysGetLenScaled(n, 1, 1) : right + EXTRA_ARROW_W + EXTRA_COUNT_GAP,
+                                      y + EXTRA_COUNT_DY, n, 0xD0FF, 1, 1);
+                }
             }
         }
     }

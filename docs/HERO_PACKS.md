@@ -33,8 +33,8 @@ with only heroes in it counts as usable. The heroes of the mods that are on, in 
 one's.
 
 **More than four.** Left and right past the row's end scroll it a card at a time (`card_step`, `extra_row_show` in `titles.c`), and
-round from Rilla Roo's card to its first hero or from Crash's to its last; an arrow at its end each way there are more is a button
-for the mouse, pressing that way. The row is shared, so a scroll moves what's under every player's cursor there. Every hero has a slot of its own
+round from Rilla Roo's card to its first hero or from Crash's to its last; an arrow at its end each way there are more, with how many
+beside it, is a button for the mouse, pressing that way. The row is shared, so a scroll moves what's under every player's cursor there. Every hero has a slot of its own
 (`EXTRA_PACK_LIST`, 50, the user's word) and all are made as the mods are read, before the window opens, so the row never stops to
 make one. A make is about 75 ms, and its models 11 MB in memory (kept once: the archive's lent them,
 `archive_lend`, not given a copy); the models are kept on disk too (The cache, below), so only a pack that's new or changed is made at
