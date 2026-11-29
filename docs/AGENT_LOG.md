@@ -678,6 +678,14 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: every non-boss mode's computer players checked against the original (RetroArch, 4 CPUs, configs/USA's symbols
+  as maps): game length, or the scores in the timed modes, over 3 line-ups, and 7 to 25 where a mode looked off. All match but
+  Swamp Fox and Melt Panic, whose games run some 11% and 26% shorter in the port (the ranges overlap; no code of theirs differs
+  from the decomp, mode checks included): unconfirmed. Gotchas: `--mode` plays the game's demo (`g->demo = 1`, TESTING; a
+  Dash's clock stops and the demo picks the winner), and with `--bot` only player 1 is a computer at the start, so a real
+  4-CPU match needs demo 0 and heroCpu all 1 before the level loads; GameState.frames doesn't reset between levels; the harness
+  printed levelFlags in decimal (20 is 0x14). Bosses left out at the user's word.
+
 - 2026-11-29: the ball games' computer players (a user's report): `Ark_HeroBot` read two fields through view structs placed
   wrong on 64-bit, a ball's heading (`EXTmotion.Xa`, read as Ymax) and an orb's `contains` (read past it), so they aimed badly
   and never went for N.Ballism's orbs. Checked against the original in RetroArch (a copy of tools/playtest with configs/USA's
