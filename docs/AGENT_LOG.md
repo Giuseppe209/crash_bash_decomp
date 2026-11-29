@@ -684,6 +684,13 @@ Newest first, a few lines each. Details are in the commits.
   symbols as maps, `build/CrashBash.cue`; GameState.frames doesn't reset between levels): game frames for the same goals were
   9-22% short before, within the runs' spread after. The Sky Balls red ball stuck in a cart wasn't reproduced. A view that
   pads by hand (`sizeof(EXT) + N` after fixed bytes) or borrows another struct's offsetof is worth a look elsewhere.
+- 2026-11-29: that look, over all of port/game: every conversion to a padded struct (clang's JSON AST), each named field's place in
+  the real struct by clang's record layouts, the port's (x86_64) against the decomp headers' (`--target=mipsel-unknown-none
+  -nostdinc -Iinclude -Iext/psyq47/include -D_LANGUAGE_C -DPSX`, exact), plus each game's extension views compared pairwise. Run
+  on the code before f81d00d0 it finds both ball-AI fields; on today's, nothing more: the typed hits were a reused variable
+  (InitScriptFX), names only (PlaceSub's union), views over the same memory that agree (HubTrailDst, BearminatorExt, Race's
+  EXTraceai/RaceSpawnExt/EXTraceshield over RaceAiExt/RaceFux), and every AddExt is sized by sizeof. Own extensions (id
+  0x10000000 and up) are per object, not EXTobject.
 
 - 2026-11-29: hero packs' start made faster: made models kept on disk (`platform/herocache.c`, HERO_PACKS.md, The cache; off
   in a "+" build, `CRASHBASH_HERO_CACHE=1` to test), lent to the archive instead of copied (`archive_lend`), trimmed to size, and
