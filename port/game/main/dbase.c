@@ -113,7 +113,9 @@ void dbase_asload_with_anims_texture_callback(u8 *arg0, obj_dbase *db) {
         textureset_upload((u8 *)set);
         texture_release_loading_mem(set);
     }
-    load_file_cb(db->file, dbase_asload_with_anims_callback, db);
+    /* the port: the model's read is the load now, so letting go of the bank before it's in cancels that read, not the texture's, which
+       is done (the retail game kept the texture's and never let go of a bank mid-load; the select's scrolling third row does) */
+    db->load = load_file_cb(db->file, dbase_asload_with_anims_callback, db);
 }
 
 void dbase_asload_with_anims_callback(u8 *data, obj_dbase *db) {

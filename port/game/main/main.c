@@ -2160,7 +2160,10 @@ void loader_cancel(LoadNode *arg0) {
     } else {
         ls->head = arg0->next;
     }
-    arg0->next->prev = prev->next;
+    /* the port: the next node's prev is this one's (retail set it to the next node itself, and read through a NULL at either end) */
+    if (arg0->next != NULL) {
+        arg0->next->prev = prev;
+    }
     if (arg0 == ls->tail) {
         ls->tail = prev;
     }
@@ -2186,7 +2189,9 @@ void loadnode_unlink(LoadNode *arg0) {
     } else {
         ls->head = arg0->next;
     }
-    arg0->next->prev = prev->next;
+    if (arg0->next != NULL) {
+        arg0->next->prev = prev;    /* the port: as loader_cancel */
+    }
     if (arg0 == ls->tail) {
         ls->tail = prev;
     }
