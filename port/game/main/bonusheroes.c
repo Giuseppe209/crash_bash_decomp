@@ -21,6 +21,7 @@
 #include "../../platform/heropack.h"
 
 void archive_replace(int entry, unsigned char *bytes, int size);
+void archive_lend(int entry, const unsigned char *bytes, int size);
 unsigned char *archive_own_file(int entry, int *size);
 void archive_lay_out(void);
 void SDL_free(void *mem);
@@ -485,6 +486,12 @@ static void dump_name(const HeroDef *d, const HeroMade *m) {
     DumpCount = 0;
 }
 
+static u8 *trimmed(u8 *b, size_t n) {
+    u8 *less = realloc(b, n > 0 ? n : 1);
+
+    return less != NULL ? less : b;
+}
+
 s32 made_write(const MadeModel *m, u8 **tex_out, s32 *tex_size, u8 **mdl_out, s32 *mdl_size) {
     Bytes tex = { 0 }, mdl = { 0 };
     V3 *fv = malloc(sizeof(V3) * (size_t)(m->nvert > 0 ? m->nvert : 1)), *corners = malloc(sizeof(V3) * (size_t)m->nfaces * 3);
@@ -631,6 +638,7 @@ s32 made_write(const MadeModel *m, u8 **tex_out, s32 *tex_size, u8 **mdl_out, s3
         s32 frames = m->anims[j].frames > 0 ? m->anims[j].frames : 1, step = key_step(frames, m->nvert, m->anims[j].step), keys = 0, f, q;
         s32 key_frame[256];
         size_t start, list[256], pool, e = entries + (size_t)j * 0x18;
+        V3 *pose;
 
         for (f = 0; f < frames - 1 && keys < 255; f += step) {
             key_frame[keys++] = f;
@@ -639,11 +647,21 @@ s32 made_write(const MadeModel *m, u8 **tex_out, s32 *tex_size, u8 **mdl_out, s3
         hm_put(&mdl, NULL, 0x20);
         hm_align(&mdl, 2048);
         start = hm_put(&mdl, NULL, 4 + (size_t)frames * 16);
+        /* each keyframe posed once, for its box and its vertices both (posing's most of a make's time) */
+        if ((pose = malloc(sizeof(V3) * (size_t)m->nvert * (size_t)keys)) == NULL) {
+            free(mdl.b);
+            mdl.b = NULL;
+            break;
+        }
         for (q = 0; q < keys; q++) {
-            m->frame(m->ctx, j, key_frame[q], fv);
+            m->frame(m->ctx, j, key_frame[q], pose + (size_t)q * m->nvert);
+        }
+        for (q = 0; q < keys; q++) {
+            const V3 *at = pose + (size_t)q * m->nvert;
+
             for (i = 0; i < m->nfaces; i++) {
                 for (k = 0; k < 3; k++) {
-                    corners[i * 3 + k] = fv[m->faces[i].v[k]];
+                    corners[i * 3 + k] = at[m->faces[i].v[k]];
                 }
             }
             list[q] = mdl.n;
@@ -673,16 +691,17 @@ s32 made_write(const MadeModel *m, u8 **tex_out, s32 *tex_size, u8 **mdl_out, s3
         pool = mdl.n;
         hm_self(&mdl, start, pool);
         for (q = 0; q < keys; q++) {
-            m->frame(m->ctx, j, key_frame[q], fv);
-            for (k = 0; k < m->nvert; k++) {
-                u8 v[6];
+            const V3 *at = pose + (size_t)q * m->nvert;
+            size_t to = hm_put(&mdl, NULL, (size_t)m->nvert * 6);
+            u8 *v = mdl.b + to;
 
-                hm_wr16(v, (u32)(s16)fv[k].x);
-                hm_wr16(v + 2, (u32)(s16)fv[k].y);
-                hm_wr16(v + 4, (u32)(s16)fv[k].z);
-                hm_put(&mdl, v, sizeof(v));
+            for (k = 0; mdl.n >= to + (size_t)m->nvert * 6 && k < m->nvert; k++, v += 6) {
+                hm_wr16(v, (u32)(s16)at[k].x);
+                hm_wr16(v + 2, (u32)(s16)at[k].y);
+                hm_wr16(v + 4, (u32)(s16)at[k].z);
             }
         }
+        free(pose);
         /* each frame's points, if it has any: a list (its count, no boxes, the points) its record's fourth word leads to */
         for (f = 0; m->points != NULL && f < frames; f++) {
             FlagPoint pts[MADE_MAX_POINTS];
@@ -719,11 +738,12 @@ s32 made_write(const MadeModel *m, u8 **tex_out, s32 *tex_size, u8 **mdl_out, s3
         free(mdl.b);
         return 0;
     }
-    *tex_out = tex.b;
+    /* as big as they are, not the room they grew to (made heroes are kept, 50 of them) */
+    *tex_out = trimmed(tex.b, tex.n);
     *tex_size = (s32)tex.n;
-    *mdl_out = mdl.b;
+    *mdl_out = trimmed(mdl.b, mdl.n);
     *mdl_size = (s32)mdl.n;
-    made_dump(m, mdl.b);
+    made_dump(m, *mdl_out);
     return 1;
 }
 
@@ -2520,6 +2540,9 @@ void bonus_heroes_forget(s32 extra) {
         return;
     }
     for (k = 0; k < NUM_KINDS; k++) {
+        /* the archive's lent them (hero_files) */
+        archive_lend(BONUS_TEX(extra, k), NULL, 0);
+        archive_lend(BONUS_MDL(extra, k), NULL, 0);
         free(Made[extra].tex[k]);
         free(Made[extra].mdl[k]);
     }
@@ -2535,22 +2558,12 @@ static void hero_files(s32 x) {
     if (!Tried[x]) {
         make_hero(x);
     }
+    /* lent, not copied: they're Made's, till bonus_heroes_forget takes them back */
     for (k = 0; k < NUM_KINDS; k++) {
-        u8 *tex, *mdl;
+        s32 have = Have[x] && Made[x].mdl[k] != NULL;
 
-        if (!Have[x] || Made[x].mdl[k] == NULL || (tex = malloc((size_t)Made[x].tex_size[k])) == NULL) {
-            archive_replace(BONUS_TEX(x, k), NULL, 0);
-            archive_replace(BONUS_MDL(x, k), NULL, 0);
-            continue;
-        }
-        if ((mdl = malloc((size_t)Made[x].mdl_size[k])) == NULL) {
-            free(tex);
-            continue;
-        }
-        memcpy(tex, Made[x].tex[k], (size_t)Made[x].tex_size[k]);
-        memcpy(mdl, Made[x].mdl[k], (size_t)Made[x].mdl_size[k]);
-        archive_replace(BONUS_TEX(x, k), tex, Made[x].tex_size[k]);
-        archive_replace(BONUS_MDL(x, k), mdl, Made[x].mdl_size[k]);
+        archive_lend(BONUS_TEX(x, k), have ? Made[x].tex[k] : NULL, have ? Made[x].tex_size[k] : 0);
+        archive_lend(BONUS_MDL(x, k), have ? Made[x].mdl[k] : NULL, have ? Made[x].mdl_size[k] : 0);
     }
 }
 

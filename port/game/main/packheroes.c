@@ -16,6 +16,7 @@
 #include "bash/packtemplate.h"
 #include "../../platform/heropack.h"
 #include "../../platform/mods.h"
+#include "../../platform/herocache.h"
 
 #define PACK_TICKS 30.0f        /* the game's ticks a second: a clip's second is this many of its frames, times its subframes */
 #define PACK_JSON_BYTES (256 * 1024)
@@ -669,6 +670,58 @@ static const char *clip_move(const char *clip, s32 kind) {
     return (size_t)(slash - clip) == strlen(kname) && same_n(clip, kname, strlen(kname)) ? slash + 1 : NULL;
 }
 
+/* A made hero's card and its sounds, from its pack (as its models, made or from the cache) */
+static void card_and_sounds(PackSlot *s, HeroMade *out) {
+    size_t size = 0;
+    s32 i;
+
+    /* its card */
+    {
+        u8 *png = mods_hero_file(s->index, "card.png", PACK_CARD_BYTES, &size);
+        int w = 0, h = 0;
+
+        if (png != NULL && (s->card = pack_png_read(png, size, &w, &h)) != NULL) {
+            s->card_w = w;
+            s->card_h = h;
+            out->card = s->card;
+            out->card_w = w;
+            out->card_h = h;
+            out->card_head = h;
+        }
+        free(png);
+    }
+    /* its sounds, made the game's */
+    for (i = 0; i < PACK_VOICE_JOBS; i++) {
+        char file[32];
+        u8 *wav;
+        s16 *pcm;
+        int frames = 0, bytes = 0;
+
+        snprintf(file, sizeof(file), "voice_%s.wav", PackVoiceJobs[i]);
+        if (!s->has_job[i] || (wav = mods_hero_file(s->index, file, PACK_WAV_BYTES, &size)) == NULL) {
+            continue;
+        }
+        pcm = pack_wav_read(wav, size, &frames);
+        free(wav);
+        if (pcm == NULL) {
+            printf("hero packs: %s's %s isn't a WAV the game reads\n", s->info.id, file);
+            continue;
+        }
+        free(s->sound[i]);
+        s->sound[i] = pack_adpcm_encode(pcm, frames, &bytes);
+        pack_samples_free(pcm);
+        if (s->sound[i] != NULL) {
+            out->sound[JobVoice[i]].adpcm = s->sound[i];
+            out->sound[JobVoice[i]].bytes = bytes;
+            out->sound[JobVoice[i]].pitch = PACK_SOUND_RATE * 0x1000 / 44100;
+            if (i == JOB_NAME && frames > PACK_SOUND_RATE * 7 / 10) {
+                printf("hero packs: %s's name is %.2f s, and the announcer's \"wins!\" comes 0.77 s after it starts\n", s->info.id,
+                       (double)frames / PACK_SOUND_RATE);
+            }
+        }
+    }
+}
+
 static s32 make_pack(s32 slot, HeroMade *out) {
     static PackModel pm;
     static MadeFace faces[MADE_MAX_FACES];
@@ -684,9 +737,19 @@ static s32 make_pack(s32 slot, HeroMade *out) {
     s32 image_of[PACK_MAX_IMAGES], nimages = 0, nanims = 0, rest_anim = -1, i, j, c, ok = 0, followed = 0;
     float lo = 1e9f, hi = -1e9f;
     size_t size = 0;
-    u8 *glb = mods_hero_file(s->index, "hero.glb", PACK_GLB_BYTES, &size);
+    u8 *glb;
     char problem[64];
     MadeModel mm;
+    uint64_t key;
+
+    /* kept from a start before? (not when the hero tool's asked for every frame's pose, which only a make gives) */
+    key = bonus_heroes_dump_folder() == NULL ? herocache_key(mods_hero_hash(s->index)) : 0;
+    if (herocache_load(key, NUM_KINDS, out->tex, out->tex_size, out->mdl, out->mdl_size)) {
+        card_and_sounds(s, out);
+        printf("hero packs: %s made, from the cache\n", s->info.id);
+        return 1;
+    }
+    glb = mods_hero_file(s->index, "hero.glb", PACK_GLB_BYTES, &size);
 
     if (glb == NULL) {
         printf("hero packs: %s has no hero.glb\n", s->info.id);
@@ -954,53 +1017,10 @@ static s32 make_pack(s32 slot, HeroMade *out) {
         }
         pack_follow_all(s->info.id, &pm, TheFoot.k, TheFoot.ground, faces, pm.ntri, images, nimages, templates, out);
     }
-    /* its card */
-    {
-        u8 *png = mods_hero_file(s->index, "card.png", PACK_CARD_BYTES, &size);
-        int w = 0, h = 0;
-
-        if (png != NULL && (s->card = pack_png_read(png, size, &w, &h)) != NULL) {
-            s->card_w = w;
-            s->card_h = h;
-            out->card = s->card;
-            out->card_w = w;
-            out->card_h = h;
-            out->card_head = h;
-        }
-        free(png);
-    }
-    /* its sounds, made the game's */
-    for (i = 0; i < PACK_VOICE_JOBS; i++) {
-        char file[32];
-        u8 *wav;
-        s16 *pcm;
-        int frames = 0, bytes = 0;
-
-        snprintf(file, sizeof(file), "voice_%s.wav", PackVoiceJobs[i]);
-        if (!s->has_job[i] || (wav = mods_hero_file(s->index, file, PACK_WAV_BYTES, &size)) == NULL) {
-            continue;
-        }
-        pcm = pack_wav_read(wav, size, &frames);
-        free(wav);
-        if (pcm == NULL) {
-            printf("hero packs: %s's %s isn't a WAV the game reads\n", s->info.id, file);
-            continue;
-        }
-        free(s->sound[i]);
-        s->sound[i] = pack_adpcm_encode(pcm, frames, &bytes);
-        pack_samples_free(pcm);
-        if (s->sound[i] != NULL) {
-            out->sound[JobVoice[i]].adpcm = s->sound[i];
-            out->sound[JobVoice[i]].bytes = bytes;
-            out->sound[JobVoice[i]].pitch = PACK_SOUND_RATE * 0x1000 / 44100;
-            if (i == JOB_NAME && frames > PACK_SOUND_RATE * 7 / 10) {
-                printf("hero packs: %s's name is %.2f s, and the announcer's \"wins!\" comes 0.77 s after it starts\n", s->info.id,
-                       (double)frames / PACK_SOUND_RATE);
-            }
-        }
-    }
+    card_and_sounds(s, out);
     printf("hero packs: %s made, %d triangles, %d vertices, %d bones, %d clips, %d textures, %d bytes on foot%s\n", s->info.id, pm.ntri,
            pm.nvert, pm.nbones, nanims, nimages, out->mdl_size[KIND_FOOT], out->card != NULL ? ", its card" : "");
+    herocache_save(key, NUM_KINDS, out->tex, out->tex_size, out->mdl, out->mdl_size);
     ok = 1;
 done:
     if (followed) {

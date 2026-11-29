@@ -124,7 +124,7 @@ list(APPEND core_sources tests/bossbot.c tests/adventureplayer.c tests/pogoplaye
 set_property(SOURCE ${core_sources} APPEND PROPERTY COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/platform/ovlsection.h;-fno-zero-initialized-in-bss")
 set_property(SOURCE ${core_sources} APPEND PROPERTY COMPILE_DEFINITIONS "OVL_NAME=game")
 
-set(PORT_SOURCES main.c platform/overlays.c platform/maths.c platform/archive.c platform/discimage.c platform/clock.c platform/pad.c platform/saves.c platform/cardimport.c platform/folders.c
+set(PORT_SOURCES main.c platform/overlays.c platform/maths.c platform/archive.c platform/discimage.c platform/clock.c platform/pad.c platform/saves.c platform/cardimport.c platform/folders.c platform/herocache.c
   platform/audio.c platform/sdl.c platform/gfx.c platform/upscale.c platform/texpack.c platform/mods.c platform/heropack.c platform/heroadjust.c platform/zipread.c platform/bps.c platform/settings.c
   platform/touch.c platform/controls.c platform/prompts.c platform/paldata.c platform/paltable.c platform/net.c platform/portmap.c platform/crashlog.c platform/achievements.c ${CMAKE_CURRENT_BINARY_DIR}/prompt_pngs.c)
 # The button prompts' pictures, Kenney's Input Prompts (CC0, assets/prompts/License.txt), built in as data (platform/prompts.c)
@@ -189,7 +189,7 @@ if(commit_failed OR BASH_COMMIT STREQUAL "")
 elseif(NOT commit_dirty STREQUAL "")
   string(APPEND BASH_COMMIT "+")
 endif()
-set_property(SOURCE platform/crashlog.c APPEND PROPERTY COMPILE_DEFINITIONS "BASH_COMMIT=\"${BASH_COMMIT}\"")
+set_property(SOURCE platform/crashlog.c platform/herocache.c APPEND PROPERTY COMPILE_DEFINITIONS "BASH_COMMIT=\"${BASH_COMMIT}\"")
 if(BASH_RELEASE AND WIN32)
   set_target_properties(crashbash PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()

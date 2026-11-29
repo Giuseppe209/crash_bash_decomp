@@ -36,8 +36,10 @@ one's.
 round from Rilla Roo's card to its first hero or from Crash's to its last; an arrow at its end each way there are more is a button
 for the mouse, pressing that way. The row is shared, so a scroll moves what's under every player's cursor there. Every hero has a slot of its own
 (`EXTRA_PACK_LIST`, 50, the user's word) and all are made as the mods are read, before the window opens, so the row never stops to
-make one: about 0.12 s and 23 MB a hero (50: some 6 s more to start, and 1.3 GB at most where none is 190 MB; 2026-11-29). Only the
-models of the cards on show and the heroes the players have are loaded in the select (`extra_heroes_select_show`).
+make one. A make is about 75 ms, and its models 11 MB in memory (kept once: the archive's lent them,
+`archive_lend`, not given a copy); the models are kept on disk too (The cache, below), so only a pack that's new or changed is made at
+a start. 50 heroes (2026-11-29): about 0.4 s more to start from the cache, 3.8 s the first time, and 720 MB at most where none is
+170 MB. Only the models of the cards on show and the heroes the players have are loaded in the select (`extra_heroes_select_show`).
 `pack_heroes_take` and `bonus_heroes_make_one` (a slot's files into its archive entries, and the archive laid out again) are
 there for a hero without a slot, which there isn't now. The computer picks only among the cards on show. The log names the heroes on show at each scroll (`extra heroes:
 on show from N of M`).
@@ -201,6 +203,18 @@ whole rocket, and the dinos their arms. What differs between them, all in the ma
   where one is just inside it, else a slit opens across its back by its rump), fitted to the bear's box as his is to his, and lit as much
   darker as its own colours are (Brio's bear is dark). Seen alone from four sides (`tools/scripts/hpv_bear.py` on a `--dump-hero`
   folder), all seven bears are whole, with none of their riders left on them (2026-11-21).
+
+### The cache
+
+A made hero's models of every kind are kept in the data folder's `herocache/`, a file a hero (`platform/herocache.c`), so a start
+reads them instead of making them (0.66 s for 50, against 3.8 s). A file's name is a hash of all a make reads: the pack's files
+(`mods_hero_hash`), the archive's table as the disc has it (heroes are made before a mod's files go in, `mods_apply_files`), and the
+program's version and commit; a file has a checksum, and one that's wrong or cut short is made again and written anew. The files of
+another build are deleted as one starts, so there's one build's worth: about 11 MB a hero. A build with changes not committed
+(its commit "+" in the log's first line) keeps none, so a change to a make is never hidden by an old file; `CRASHBASH_HERO_CACHE=1`
+turns it on there, to test it (`0` off anywhere). `FORMAT` in it goes up for a change to what a make makes that the commit
+can't show. The hero tool's `--dump-hero` always makes, as only a make gives each frame's pose. A hero from the cache logs
+`hero packs: ID made, from the cache`, and the same `bonus heroes: ID is made` as one made.
 
 ## Online
 

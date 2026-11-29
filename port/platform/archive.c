@@ -46,6 +46,7 @@ static ArchiveEntry *Original;
 static int32_t *OriginalGroupSize;
 static uint8_t **Replaced;
 static int32_t *ReplacedSize;
+static uint8_t *Lent; /* a replacement whose bytes are its owner's, never freed here (archive_lend) */
 static int NumReplaced;
 
 /* A CRASHBSH.DAT made from the European disc (paldata.c) has the USA's files in another place each, and ends with their table: it's
@@ -472,7 +473,8 @@ static int keep_originals(void) {
     OriginalGroupSize = malloc(sizeof(int32_t) * (size_t)FileGroupCount);
     Replaced = calloc((size_t)DatIndexCount, sizeof(uint8_t *));
     ReplacedSize = calloc((size_t)DatIndexCount, sizeof(int32_t));
-    if (Original == NULL || OriginalGroupSize == NULL || Replaced == NULL || ReplacedSize == NULL) {
+    Lent = calloc((size_t)DatIndexCount, 1);
+    if (Original == NULL || OriginalGroupSize == NULL || Replaced == NULL || ReplacedSize == NULL || Lent == NULL) {
         return 0;
     }
     memcpy(Original, DatIndex, sizeof(ArchiveEntry) * (size_t)DatIndexCount);
@@ -480,6 +482,12 @@ static int keep_originals(void) {
         OriginalGroupSize[i] = FileGroups[i].size;
     }
     return 1;
+}
+
+/* The archive's table as the disc has it, before any file was replaced (a made hero's cache key, herocache.c) */
+const void *archive_original_table(int *bytes) {
+    *bytes = (int)(sizeof(ArchiveEntry) * (size_t)DatIndexCount);
+    return Original != NULL ? (const void *)Original : (const void *)DatIndex;
 }
 
 int archive_entries(void) {
@@ -499,9 +507,25 @@ void archive_replace(int entry, uint8_t *bytes, int size) {
         return;
     }
     NumReplaced -= Replaced[entry] != NULL;
-    free(Replaced[entry]);
+    if (!Lent[entry]) {
+        free(Replaced[entry]);
+    }
     Replaced[entry] = bytes;
     ReplacedSize[entry] = bytes != NULL ? size : 0;
+    Lent[entry] = 0;
+    NumReplaced += bytes != NULL;
+}
+
+/* As archive_replace, but the bytes stay their owner's: never freed here, and they must last till the entry's replaced again (or put
+   back, with NULL) */
+void archive_lend(int entry, const uint8_t *bytes, int size) {
+    if (entry < 0 || entry >= DatIndexCount || !keep_originals()) {
+        return;
+    }
+    archive_replace(entry, NULL, 0);
+    Replaced[entry] = (uint8_t *)bytes;
+    ReplacedSize[entry] = bytes != NULL ? size : 0;
+    Lent[entry] = bytes != NULL;
     NumReplaced += bytes != NULL;
 }
 

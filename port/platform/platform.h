@@ -47,6 +47,7 @@ int archive_entry_size(int entry);
 /* Where an entry is now and how long, as the game reads it */
 void archive_entry_now(int entry, int *sector, int *size);
 void archive_replace(int entry, unsigned char *bytes, int size);
+void archive_lend(int entry, const unsigned char *bytes, int size);
 void archive_replace_none(void);
 void archive_lay_out(void);
 /* The game's own bytes of an entry, to free, for --dump-files. */
