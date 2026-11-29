@@ -8,11 +8,20 @@
  * (modelbank.h's DB_Bonus, dbase.c's HeroModelBank) and its loading (levelload.c's ModeDbaseLists), all by the numbers below. */
 #define EXTRA_HERO_LIST(X) EXTRA_PACK_LIST(X) EXTRA_DISC_LIST(X)
 /* The heroes of the mods that are on (main/packheroes.c, docs/HERO_PACKS.md): up to EXTRA_HEROES_MAX of them, in the mods' order, each
- * made only when it's wanted, into one of EXTRA_PACKS slots, whose HeroDefs go in as it's made: the cards on show in the character
- * select (EXTRA_CARDS_MAX) and the heroes the players have picked (4) all have one at once. There's no def till then. */
-#define EXTRA_PACK_LIST(X) X(PACK1, none) X(PACK2, none) X(PACK3, none) X(PACK4, none) X(PACK5, none) X(PACK6, none) X(PACK7, none) X(PACK8, none)
-#define EXTRA_PACKS 8
-#define EXTRA_HEROES_MAX 100
+ * in its own slot (the n'th hero the n'th), all made as the game starts, whose HeroDefs go in as it's made. There's no def till then. */
+#define EXTRA_PACK_LIST(X) \
+    X(PACK1, none) X(PACK2, none) X(PACK3, none) X(PACK4, none) X(PACK5, none) \
+    X(PACK6, none) X(PACK7, none) X(PACK8, none) X(PACK9, none) X(PACK10, none) \
+    X(PACK11, none) X(PACK12, none) X(PACK13, none) X(PACK14, none) X(PACK15, none) \
+    X(PACK16, none) X(PACK17, none) X(PACK18, none) X(PACK19, none) X(PACK20, none) \
+    X(PACK21, none) X(PACK22, none) X(PACK23, none) X(PACK24, none) X(PACK25, none) \
+    X(PACK26, none) X(PACK27, none) X(PACK28, none) X(PACK29, none) X(PACK30, none) \
+    X(PACK31, none) X(PACK32, none) X(PACK33, none) X(PACK34, none) X(PACK35, none) \
+    X(PACK36, none) X(PACK37, none) X(PACK38, none) X(PACK39, none) X(PACK40, none) \
+    X(PACK41, none) X(PACK42, none) X(PACK43, none) X(PACK44, none) X(PACK45, none) \
+    X(PACK46, none) X(PACK47, none) X(PACK48, none) X(PACK49, none) X(PACK50, none)
+#define EXTRA_PACKS 50
+#define EXTRA_HEROES_MAX EXTRA_PACKS
 /* Heroes compiled in, each with its file in main/heroes/: none, since Ripper Roo and Pinstripe, made from the player's Crash Bandicoot
  * disc, went for hero packs (2026-11-21; docs/HERO_PACKS.md) */
 #define EXTRA_DISC_LIST(X)

@@ -84,16 +84,10 @@ static const s8 OffsetJob[HERO_SOUNDS] = {
 #define PACK_WAV_BYTES (8 * 1024 * 1024)
 
 static s32 make_pack(s32 slot, HeroMade *out);
-static s32 make_pack1(HeroMade *out) { return make_pack(0, out); }
-static s32 make_pack2(HeroMade *out) { return make_pack(1, out); }
-static s32 make_pack3(HeroMade *out) { return make_pack(2, out); }
-static s32 make_pack4(HeroMade *out) { return make_pack(3, out); }
-static s32 make_pack5(HeroMade *out) { return make_pack(4, out); }
-static s32 make_pack6(HeroMade *out) { return make_pack(5, out); }
-static s32 make_pack7(HeroMade *out) { return make_pack(6, out); }
-static s32 make_pack8(HeroMade *out) { return make_pack(7, out); }
-static s32 (*const PackMakes[EXTRA_PACKS])(HeroMade *) = { make_pack1, make_pack2, make_pack3, make_pack4,
-                                                           make_pack5, make_pack6, make_pack7, make_pack8 };
+#define PACK_MAKE(name, def) static s32 make_##name(HeroMade *out) { return make_pack(EXTRA_##name - EXTRA_PACK1, out); }
+EXTRA_PACK_LIST(PACK_MAKE)
+#define PACK_MAKE_FN(name, def) make_##name,
+static s32 (*const PackMakes[EXTRA_PACKS])(HeroMade *) = { EXTRA_PACK_LIST(PACK_MAKE_FN) };
 
 static u32 fnv(u32 h, const void *p, size_t n) {
     const u8 *b = p;
@@ -256,12 +250,9 @@ static s32 slot_put(s32 slot, s32 i) {
 void pack_heroes_scan(void) {
     s32 n = pack_heroes_count(), slot;
 
-    /* the first heroes in the first slots, as many as the select shows at once; the others' slots keep theirs, if they're still there,
-       and the rest wait till they're wanted (pack_heroes_take) */
+    /* each hero in its own slot, the n'th the n'th: all of them made as the game starts (bonus_heroes_files) */
     for (slot = 0; slot < EXTRA_PACKS; slot++) {
-        s32 had = Slots[slot].index, first = n < EXTRA_CARDS_MAX ? n : EXTRA_CARDS_MAX;
-
-        slot_put(slot, slot < first ? slot : had >= first && had < n && HeroDefs[EXTRA_PACK1 + slot] != NULL ? had : -1);
+        slot_put(slot, slot < n ? slot : -1);
     }
 }
 

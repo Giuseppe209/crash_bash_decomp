@@ -678,6 +678,9 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-29: hero packs 50 (the user's word), each in a slot of its own, all made at the start: the row's scrolling lagged on
+  makes. 0.12 s and 23 MB a hero: 50 start some 6 s later and peak 1.3 GB (190 MB with none). The slots' make functions come from
+  `EXTRA_PACK_LIST` now. Android with 50 packs isn't tried.
 - 2026-11-29: two crashes in the scrolling hero row, from the user's play. A bank let go of mid-load cancelled its finished texture
   read (`dbase_asload_with_anims_texture_callback` now records the model's read; `loader_cancel`/`loadnode_unlink` unlink at the
   queue's ends), and `extra_heroes_select_show`'s keep list overran with picks held (sized for 8 + 4 + 8 now; backing out of the

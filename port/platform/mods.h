@@ -68,7 +68,7 @@ uint8_t *mods_hero_file(int i, const char *file, size_t limit, size_t *size);
 /* Online (net.c, docs/HERO_PACKS.md, Online): the heroes every machine has, played in the host's order, as places in the list above
    when nothing's restricted (mods_heroes_all), so that list is just those; or every one again (n < 0). Each of the whole list's hashed
    by its id and every file it has, so machines can tell they have the same pack (0: none there). */
-#define MODS_HEROES_ONLY 100 /* bash/herolist.h's EXTRA_HEROES_MAX */
+#define MODS_HEROES_ONLY 50 /* bash/herolist.h's EXTRA_HEROES_MAX */
 int mods_heroes_all(void);
 uint64_t mods_hero_hash(int i);
 void mods_heroes_only(const int *which, int n);

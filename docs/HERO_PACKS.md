@@ -28,18 +28,18 @@ next slot, the menus' backdrop, which went black after the select. They hold `EN
 ## A pack
 
 A folder `heroes/<id>/` in an ordinary mod (a zip or folder in `mods/`, [MODDING.md](MODDING.md)); `platform/mods.c` finds it, and a mod
-with only heroes in it counts as usable. The heroes of the mods that are on, in the mods' order, up to 100 (`EXTRA_HEROES_MAX` in
+with only heroes in it counts as usable. The heroes of the mods that are on, in the mods' order, up to 50 (`EXTRA_HEROES_MAX` in
 `herolist.h`), each have a card in the character select's third row, which shows four at once. A hero id in two mods is the higher
 one's.
 
 **More than four.** Left and right past the row's end scroll it a card at a time (`card_step`, `extra_row_show` in `titles.c`), and
 round from Rilla Roo's card to its first hero or from Crash's to its last; an arrow at its end each way there are more is a button
-for the mouse, pressing that way. The row is shared, so a scroll moves what's under every player's cursor there. A hero is made only
-when it's wanted (about a tenth of a second, and a few MB each, so not 100 at the start): into one of eight slots (`EXTRA_PACK_LIST`),
-which hold the four on show and the four the players have, never one of those given up (`pack_heroes_take`,
-`extra_heroes_select_show`). The first four are made as the mods are read. A slot's files go in its archive entries as it's made
-(`bonus_heroes_make_one`), and the archive laid out again: a load reads where its file is as it starts, and reads it whole, so
-none is upset. The computer picks only among the cards on show. The log names the heroes on show at each scroll (`extra heroes:
+for the mouse, pressing that way. The row is shared, so a scroll moves what's under every player's cursor there. Every hero has a slot of its own
+(`EXTRA_PACK_LIST`, 50, the user's word) and all are made as the mods are read, before the window opens, so the row never stops to
+make one: about 0.12 s and 23 MB a hero (50: some 6 s more to start, and 1.3 GB at most where none is 190 MB; 2026-11-29). Only the
+models of the cards on show and the heroes the players have are loaded in the select (`extra_heroes_select_show`).
+`pack_heroes_take` and `bonus_heroes_make_one` (a slot's files into its archive entries, and the archive laid out again) are
+there for a hero without a slot, which there isn't now. The computer picks only among the cards on show. The log names the heroes on show at each scroll (`extra heroes:
 on show from N of M`).
 
 | File | What |
@@ -207,7 +207,7 @@ whole rocket, and the dinos their arms. What differs between them, all in the ma
 A pack's hero plays online where every machine has the same pack (`platform/net.c`; PORT.md, Online play). Packs are files, so
 they're compared, not sent: `mods_hero_hash` hashes a hero's id and every file of its folder, by name and bytes, added up so the
 order a folder or zip lists them in doesn't matter. A joiner's ask (T_JOIN) carries the hashes of the heroes of the mods it has on;
-the host's start (T_START) carries those of its own that every machine has, up to 100, in its order (there's no switch: a hero mod
+the host's start (T_START) carries those of its own that every machine has, up to 50, in its order (there's no switch: a hero mod
 that's on puts its heroes in the select, `extra_heroes_on`, and online only those every machine has count, so all agree). Every machine then makes only those (`mods_heroes_only`; `mods_apply_online`), in the same slots, so the same cards
 are in the select and the computer picks the same. A pack a machine lacks just isn't played, and the host's log says why
 (`bobby isn't played: machine 2 hasn't its pack, or has another`). A game's record (`--net-record`) names its packs by hash
