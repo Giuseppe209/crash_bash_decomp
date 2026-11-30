@@ -5554,12 +5554,29 @@ void PlotDinoEgg(NAS *m) {
     }
 }
 
+/* PC: the shield's effect ends by itself (InitDelete), and can end before the shield does, while the shield goes on moving it onto its
+   hero every frame and kills it at its own end. The PS1 wrote that into the freed effect's engine unseen; here the heap had given the
+   memory to a smoke puff's animator, whose table pointer the hero's position overwrote, and Toxic Dash crashed (the Adventure test, at
+   106%). So the effect is only moved or killed while it's still the one this made: alive, and a shield effect. */
+static s16 ShieldFxType = -1;
+
+static NAS *shield_fx(RaceFux *fux) {
+    NAS *fx = fux->shield;
+
+    if (fx != NULL && (!(fx->NASid & 1) || fx->Type != ShieldFxType || fx->Engine == NULL)) {
+        fux->shield = NULL;
+        fx = NULL;
+    }
+    return fx;
+}
+
 static inline NAS *SpawnShieldFx(SLONG_XYZ *pos) {
     NAS *fx;
     RaceShieldFxExt *fxe;
 
     fx = CreateNAS(pos->x, pos->y, pos->z, 0x1605, 0x11);
     if (fx != NULL) {
+        ShieldFxType = (s16)fx->Type;
         fxe = FindExtension(fx, 0x10000000);
         if (fxe != NULL) {
             fxe->unkC = 8;
@@ -5611,7 +5628,7 @@ void PlotRaceShield(NAS *nas) {
         break;
     case 1:
         i = 0;
-        if (fux->shield != NULL) {
+        if (shield_fx(fux) != NULL) {
             fux->shield->Engine->XYZ = hero->hero_eng->XYZ;
         }
         lim = 0xC5C10;
@@ -5651,7 +5668,10 @@ void PlotRaceShield(NAS *nas) {
         }
         if (--ext->timer < 0) {
             fux->flags &= ~1;
-            KillNAS(fux->shield);
+            if (shield_fx(fux) != NULL) {
+                KillNAS(fux->shield);
+            }
+            fux->shield = NULL;
             KillNAS(nas);
         }
         break;
