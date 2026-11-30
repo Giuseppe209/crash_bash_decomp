@@ -679,6 +679,15 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-30: UNLIMITED's pacing, from the user's play (PORT.md, Frame rates):
+  - **External cap (RivaTuner):** it stuttered. It now goes by the game's own step clock (`gfx_step_at`); with vsync off a picture is
+    timed for when it shows (`ShownAt`/`ShownGap`), and the next starts after a held present lets go.
+  - **Flipbooks:** objects that swap meshes (the bash modes' falling wumpa) now move with their object (`follow_owners`).
+  - **Delay:** under a cap it's down to 42 ms from 50. Above 30 FPS a picture is always one game frame behind; that's inherent.
+  - **Tests:** `--pretend-cap N` and `--pace-log` measure all this; the user said it feels much better.
+  - **Gotcha:** a test option that sleeps must read the counter once. A re-read past the deadline underflowed into a near-endless
+    SDL_Delay, and the hang watchdog's reports looked like crashes to the user.
+
 - 2026-11-30: the European languages, from issue 18 (a Spanish player's report; the user answers issues, not us). The hub's words
   are on the disc after all, scrambled (first 0x2000 bytes of overlays 848, 1082, 1085-1087 XORed 28/E7): read unscrambled, 147
   words. Words by where they're drawn (each set's home overlay, `best_word`), layout codes out of and `?` into the match, aliases for
