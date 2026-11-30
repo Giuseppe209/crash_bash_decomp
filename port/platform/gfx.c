@@ -150,7 +150,7 @@ static int PretendCap;
 static Uint64 PretendSlot;
 static int PaceLog;
 static Uint64 IdealPrev, IdealStart, PaceLastShown, PaceCount, PaceHolds;
-static double PaceLastGame, PaceErr, PaceReal;
+static double PaceLastGame, PaceErr, PaceReal, PaceBehind;
 
 static int AtlasSize = ATLAS_NORMAL;
 static int Upscale = 1;
@@ -2264,9 +2264,11 @@ static void pace_note(float t, Uint64 shown) {
         PaceErr += dg > dr ? dg - dr : dr - dg;
         PaceReal += dr;
         PaceHolds += dg <= 0;
+        PaceBehind += real - game;
         if (++PaceCount % 600 == 0) {
-            printf("pace: %llu pictures, %.1f a second, the game's time off the real time's by %.2f ms a picture, %llu held\n",
-                   (unsigned long long)PaceCount, PaceCount / PaceReal, PaceErr * 1000 / PaceCount, (unsigned long long)PaceHolds);
+            printf("pace: %llu pictures, %.1f a second, the game's time off the real time's by %.2f ms a picture, %llu held, %.1f ms behind the game\n",
+                   (unsigned long long)PaceCount, PaceCount / PaceReal, PaceErr * 1000 / PaceCount, (unsigned long long)PaceHolds,
+                   PaceBehind * 1000 / PaceCount);
             fflush(stdout);
         }
     }
@@ -2281,9 +2283,11 @@ void gfx_present(void) {
             if (Unlimited) {
                 Uint64 now = SDL_GetPerformanceCounter(), freq = SDL_GetPerformanceFrequency(), gap;
                 /* when it'll be shown: now, or a gap after the last if it's to be held up till then. With vsync on, the screen paces the
-                   pictures and host_wait_vblank presents by the game's clock already: now (going by the last one jittered, 10 ms) */
+                   pictures and host_wait_vblank presents by the game's clock already: now (going by the last one jittered, 10 ms). Drawn
+                   half a gap before it shows: a whole gap before was the smoothest (0.7 ms at a 60 cap) but 15 ms more behind the game
+                   than with no cap, and none at all 8 ms less behind than half but uneven (5.4 ms); half is 1.3 ms, 42 ms behind */
                 Uint64 shows = ShownAt != 0 && ShownAt + ShownGap > now ? ShownAt + ShownGap : now;
-                Sint64 since = (Sint64)(VsyncOn ? now : shows - ShownGap) - (Sint64)FrameStart;
+                Sint64 since = (Sint64)(VsyncOn ? now : shows - ShownGap / 2) - (Sint64)FrameStart;
                 float t = since <= 0 ? 0.0f : (float)since / (float)FrameLength;
 
                 t = t >= 1 ? 1.0f : t;
