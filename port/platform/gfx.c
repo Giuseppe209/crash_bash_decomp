@@ -68,6 +68,7 @@ typedef struct {
     GfxPos from[3]; /* where it was in the game's last frame, if moving */
     const GfxTex *tex;
     uint64_t object;
+    uint64_t owner; /* the object drawing it, whichever mesh (gfx_mark_owner), or 0 */
     int face;
     int key;
     short blend;
@@ -121,7 +122,7 @@ static int NumClips, CurClip;
 static int ShownClear; /* the shown frame starts from a cleared picture */
 
 static int DepthOn;
-static uint64_t MarkObject;
+static uint64_t MarkObject, MarkOwner;
 static int MarkFace;
 
 /* Above the game's own rate: how far through the step to the shown frame the next picture is. */
@@ -913,6 +914,10 @@ void gfx_mark(uint64_t object, int face) {
     MarkFace = face;
 }
 
+void gfx_mark_owner(uint64_t owner) {
+    MarkOwner = owner;
+}
+
 void gfx_begin_frame(void) {
     NumTris = 0;
     NumClips = 0;
@@ -938,6 +943,7 @@ void gfx_tri(int key, const GfxVert v[3], const GfxTex *tex, int blend) {
     t->hidden = 0;
     t->mesh = 0;
     t->object = MarkObject;
+    t->owner = MarkOwner;
     t->face = MarkFace++;
 }
 
@@ -2002,6 +2008,88 @@ static int near_screen(float x, float y, float w) {
     return w > 1 && x >= -ScreenW - ViewExtra && x <= ScreenW * 2.0f + ViewExtra && y >= -ScreenH && y <= ScreenH * 2.0f;
 }
 
+/* An object that's drawn another of its meshes this frame (a flipbook: the bash modes' falling fruit turn by 14 meshes, a new one every
+   other frame) has none of its triangles found, as another mesh is another thing; drawn where they are now, while the frames between
+   are drawn moving from where they were, it went ahead and back every frame as it fell. Its new triangles move as it has, all of its
+   triangles' middle from the last frame to this one, as far as a triangle may (the player's report, 2026-11-30). */
+#define OWNER_SLOTS (1 << 14)
+
+typedef struct {
+    uint64_t owner;
+    int gen, was, now, found;
+    float wx, wy, nx, ny;
+} OwnerSlot;
+
+static OwnerSlot *owner_slot(OwnerSlot *slots, uint64_t owner, int gen, int make) {
+    uint32_t h = find_hash(owner, 0) & (OWNER_SLOTS - 1);
+    int n;
+
+    for (n = 0; n < OWNER_SLOTS && slots[h].gen == gen; n++) {
+        if (slots[h].owner == owner) {
+            return &slots[h];
+        }
+        h = (h + 1) & (OWNER_SLOTS - 1);
+    }
+    if (!make || n == OWNER_SLOTS) {
+        return NULL;
+    }
+    memset(&slots[h], 0, sizeof(slots[h]));
+    slots[h].gen = gen;
+    slots[h].owner = owner;
+    return &slots[h];
+}
+
+static void follow_owners(float limit_x, float limit_y) {
+    static OwnerSlot slots[OWNER_SLOTS];
+    static int gen;
+    OwnerSlot *o;
+    int i, j;
+
+    gen++;
+    for (i = 0; i < NumShown; i++) {
+        const Tri *t = &Shown[i];
+
+        if (t->owner != 0 && (o = owner_slot(slots, t->owner, gen, 1)) != NULL) {
+            for (j = 0; j < 3; j++) {
+                o->wx += t->v[j].x;
+                o->wy += t->v[j].y;
+            }
+            o->was += 3;
+        }
+    }
+    for (i = 0; i < NumTris; i++) {
+        const Tri *t = &Tris[i];
+
+        if (t->owner != 0 && (o = owner_slot(slots, t->owner, gen, 0)) != NULL) {
+            for (j = 0; j < 3; j++) {
+                o->nx += t->v[j].x;
+                o->ny += t->v[j].y;
+            }
+            o->now += 3;
+            o->found += t->moving;
+        }
+    }
+    for (i = 0; i < NumTris; i++) {
+        Tri *t = &Tris[i];
+        float dx, dy;
+
+        if (t->owner == 0 || t->moving || (o = owner_slot(slots, t->owner, gen, 0)) == NULL || o->found != 0 || o->was == 0 || o->now == 0) {
+            continue;
+        }
+        dx = o->nx / o->now - o->wx / o->was;
+        dy = o->ny / o->now - o->wy / o->was;
+        if (SDL_fabsf(dx) > limit_x || SDL_fabsf(dy) > limit_y) {
+            continue;
+        }
+        t->moving = 1;
+        for (j = 0; j < 3; j++) {
+            t->from[j].x = t->v[j].x - dx;
+            t->from[j].y = t->v[j].y - dy;
+            t->from[j].w = t->v[j].w;
+        }
+    }
+}
+
 static void find_movement(void) {
     static FindSlot slots[FIND_SLOTS];
     static int gen;
@@ -2060,6 +2148,7 @@ static void find_movement(void) {
             }
         }
     }
+    follow_owners(limit_x, limit_y);
 }
 
 void gfx_without_depth_clamp(void) {

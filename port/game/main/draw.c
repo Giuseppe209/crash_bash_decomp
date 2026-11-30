@@ -665,6 +665,7 @@ void draw_owner(const struct subengine *sub) {
     OwnerId = sub != NULL ? (uint64_t)(uintptr_t)sub ^ ((uint64_t)(uintptr_t)sub->u6C.ptr * 0x9E3779B97F4A7C15ULL) : 0;
     OwnerPart = 0;
     OwnerMesh = 0;
+    gfx_mark_owner(OwnerId);
 }
 
 /* A model draws its faces as one part, named by its mesh: frames of an animation share one, and move;
