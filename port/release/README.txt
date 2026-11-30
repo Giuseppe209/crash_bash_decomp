@@ -110,7 +110,15 @@ always did until you turn them on:
   UPSCALE       Rounds off textures on your PC, from your own data
   ICONS         CRISP sharpens the hero and boss pictures
   FRAME RATE    30 is the original, 60 and 120 are smoother, and UNLIMITED
-                is your screen's own rate with VSYNC on, or up to 500 without
+                is your screen's own rate with VSYNC on, or up to 500 without.
+                A frame limiter of your own (RivaTuner's) works with it too.
+                Above 30 the picture is a game frame behind, so 30 answers
+                quickest
+
+SAVE STATES, on the Game page under Settings in the menu the game opens with,
+is a cheat and off at first. With it on, F1 saves the game where you are in a
+level and F2 puts it back. A state is for the level it was made in. A game with
+save states on earns no achievements, and they're never used online.
 
 
 CUSTOM HEROES
@@ -118,8 +126,9 @@ CUSTOM HEROES
 Heroes of your own can play, made from a 3D model. Each is in a mod, as a hero
 pack, made with the hero tool. A hero mod that's on puts its hero in the
 character select: turn it on or off on the Mods page, under Settings in the menu
-the game opens with. Up to four have a card each in the character select, in a
-third row under the others, and the computer players can pick them too. Each
+the game opens with. Up to 50 have a card each in the character select, in a
+third row under the others that shows four at a time and scrolls, with arrows
+that say how many more are that way. The computer players can pick them too. Each
 plays in every game, doing as Crash does: riding the polar bear, bouncing on the
 pogo stick, in the Ballistix car, the tank and the race cart, riding the dolphin
 and the dino, swinging the mallet and carrying a keg.
