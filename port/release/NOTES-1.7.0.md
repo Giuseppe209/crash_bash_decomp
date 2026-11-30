@@ -92,7 +92,12 @@ also needs the same disc's data, USA or European. Hero packs have to match, as b
 
 ## How it's been tested
 
-@TESTED@
+On each of the three, the release build plays every game mode, and Bobby loads and plays from his hero pack. On Windows and Linux it
+also goes through the launcher's menus and its CONTROLS page. On Windows a whole Adventure plays through to 200% and loads back the same,
+the bosses are beaten, save states, achievements and online play pass, and the game comes out the same step by step under every picture
+setting. The European disc's warp rooms, name screen and warp screen were checked in Spanish against a player's shots of the PS1 game,
+and an Adventure in French, German, Italian and Spanish left nothing in English that the European game translates. UNLIMITED was
+measured against a frame limiter.
 
 No Mac version. The Japanese version's data isn't supported.
 

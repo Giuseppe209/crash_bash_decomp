@@ -679,6 +679,12 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-11-30: Release 1.7.0 (the user's go). The Adventure test crashed in Toxic Dash at 106%, the same vblank every run. A race
+  shield moved its ended effect (`fux->shield`), and the hero's position overwrote a smoke puff's animator; now `shield_fx` checks it's
+  alive (682a4c71). Found by logging the animators near the crash, then a check after every object's update that named the writer: a
+  deterministic crash is worth catching that way. Every suite passes on it, Adventure to 200% (with `--resume` past the 30-minute limit).
+  The packaged Windows, Linux and Android builds pass modes, heroes, menu and controls; the APK has the same certificate as before.
+
 - 2026-11-30: UNLIMITED's pacing, from the user's play (PORT.md, Frame rates):
   - **External cap (RivaTuner):** it stuttered. It now goes by the game's own step clock (`gfx_step_at`); with vsync off a picture is
     timed for when it shows (`ShownAt`/`ShownGap`), and the next starts after a held present lets go.
