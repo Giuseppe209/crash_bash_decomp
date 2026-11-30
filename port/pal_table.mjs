@@ -594,7 +594,9 @@ for (const u of langKeys) {
     if (best !== null && best.score >= 0.6 && best.score > second) aliases.push({ usa: u, key: best.key });
 }
 const aliasKeys = new Set(aliases.map(a => a.key));
-for (const [key] of [...msgs]) { const en = E(key); if (((!langKeys.has(en) && !isKey(en)) && !aliasKeys.has(key)) || !/[A-Za-z]/.test(en)) msgs.delete(key); } /* (and no numbers: <090%>) */
+for (const [key] of [...msgs]) { const en = E(key); if (((!langKeys.has(en) && !isKey(en)) && !aliasKeys.has(key)) || !/[A-Za-z]/.test(en) || letters(en).length < 2) msgs.delete(key); }
+/* (and no numbers: <090%>; and two letters or digits at least, P1 the shortest word: a byte or two that happen to read as a letter, ;z or
+   N´, matched the name entry's keys, and its J, N, S and Z were drawn as rubbish) */
 /* not in the middle of a list of the game's English, nor with German where French or Spanish should be */
 for (const [key, v] of [...msgs]) {
     const en = E(key), b = blobs.find(x => x.id === v.blob), tr = v.offs.slice(1).map(o => cstr(b.bytes, o).s);

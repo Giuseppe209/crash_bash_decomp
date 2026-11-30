@@ -778,7 +778,6 @@ const PalString PalStrings[] = {
     { -1, 438272, { 250812, 251356, 252040, 252680, 251356 }, -1, 0 }, /* P2 */
     { -1, 438272, { 250816, 251360, 252044, 252684, 251360 }, -1, 0 }, /* P3 */
     { -1, 438272, { 250820, 251364, 252048, 252688, 251364 }, -1, 0 }, /* P4 */
-    { -1, 438272, { 252324, 252328, 252332, 252364, 252396 }, -1, 0 }, /* |SÌ */
     { -1, 438272, { 253232, 253268, 253308, 253348, 253380 }, -1, 0 }, /* PRESS THE ü BUTTON TO FORCE VICTORY */
     { 53685, 374020, { 207052, 207128, 207220, 207316, 207404 }, 991, 0 }, /* \r08CONFIRM OVERWRITE\n\nPRESS ÿ TO SAVE\r25PRESS þ TO EXIT\ */
     { 53685, 374020, { 207488, 207516, 207540, 207568, 207596 }, 991, 0 }, /* PRESS ü BUTTON TO OVERWRITE */
@@ -853,19 +852,12 @@ const PalString PalStrings[] = {
     { 46092, 46716, { 7824, 7860, 7904, 7944, 7988 }, -2, 0 }, /* LEFT - RIGHT TO CHANGE BATTLE TYPE */
     { 46092, 46716, { 8176, 8188, 8212, 8232, 8244 }, -2, 0 }, /* VS BATTLE */
     { 46092, 46716, { 8252, 8264, 8284, 8296, 8308 }, -2, 0 }, /* TEAM BATTLE */
-    { -1, 438272, { 263236, 263228, 263252, 263244, 263468 }, -1, 0 }, /* ;z */
-    { -1, 438272, { 262980, 262956, 262948, 262972, 262964 }, -1, 0 }, /* s */
-    { -1, 438272, { 261740, 261644, 261652, 261636, 261628 }, -1, 0 }, /* J\\ */
-    { 53685, 374020, { 140136, 140256, 140280, 140184, 140184 }, 991, 0 }, /* s */
-    { -1, 438272, { 267340, 265444, 267332, 267300, 267284 }, -1, 0 }, /* N´ */
-    { 40375, 141280, { 67096, 67560, 68248, 68212, 80896 }, -2, 1 }, /* T */
     { 46092, 46716, { 728, 728, 864, 940, 1004 }, -2, 0 }, /* OPTIONS */
     { 46092, 46716, { 3520, 3524, 3528, 3532, 3524 }, -2, 0 }, /* P1 */
     { 46092, 46716, { 3536, 3540, 3544, 3548, 3540 }, -2, 0 }, /* P2 */
     { 46092, 46716, { 3552, 3556, 3560, 3564, 3556 }, -2, 0 }, /* P3 */
     { 46092, 46716, { 3568, 3572, 3576, 3580, 3572 }, -2, 0 }, /* P4 */
     { 46092, 46716, { 6096, 6680, 6784, 6876, 6960 }, -2, 0 }, /* INSERT A MEMORY CARD\nWITH CRASH BASH DATA\nTO CHECK FOR \nU */
-    { 46294, 69465, { 65688, 65712, 65712, 65736, 65736 }, -2, 0 }, /* s */
     { 46046, 93972, { 3432, 3472, 3516, 3556, 3592 }, 721, 1 }, /* PRESS LEFT - RIGHT TO SELECT CHALLENGE */
     { 46046, 93972, { 3632, 3696, 3796, 3868, 3940 }, 721, 1 }, /* PRESS LEFT - RIGHT TO SELECT WARP ROOM */
     { 46046, 93972, { 3672, 3760, 3836, 3908, 3984 }, 721, 1 }, /* PRESS ü BUTTON TO ENTER */
@@ -884,12 +876,12 @@ const PalString PalStrings[] = {
     { 46092, 46716, { 2496, 2568, 2648, 2724, 2796 }, -2, 0 }, /* PRESS ü BUTTON TO START\u0001 */
     { 46046, 93972, { 232, 132, 184, 232, 232 }, 721, 1 }, /* COMPLETE ALL CHALLENGES\nTO UNLOCK THIS LEVEL */
 };
-const int PalStringCount = 147;
+const int PalStringCount = 139;
 /* the game's strings the European English words otherwise, and the word that's each one's (archive.c's pal_text, last) */
 const PalAlias PalAliases[] = {
-    { "WARNING\r30MEMORY CARD IS UNFORMATTED\nINSERT FORMATTED MEMORY CARD\nINTO MEMORY CARD SLOT 1\n\r35PRESS \376 BUTTON TO EXIT", 52 },
-    { "PRESS \374 BUTTON TO FORCE VICTORY", 43 },
-    { "complete each warp room to\nunlock further levels", 82 },
+    { "WARNING\r30MEMORY CARD IS UNFORMATTED\nINSERT FORMATTED MEMORY CARD\nINTO MEMORY CARD SLOT 1\n\r35PRESS \376 BUTTON TO EXIT", 51 },
+    { "PRESS \374 BUTTON TO FORCE VICTORY", 42 },
+    { "complete each warp room to\nunlock further levels", 81 },
     { 0, -1 },
 };
 const int PalAliasCount = 3;

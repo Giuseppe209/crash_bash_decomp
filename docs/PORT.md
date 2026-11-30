@@ -739,8 +739,10 @@ selection screen empty. From it:
   has (`read_own_table`). Some of the report's PS1 lines aren't on this disc (SCES-02834) in any form, so it was likely another release's.
 - Checked (2026-11-30): the Adventure bot in Spanish, French, German and Italian to 20% (warp rooms 1 and 2, Papu Papu beaten),
   `untranslated:` only TESTING in each; the warp room's prompt and sign in Spanish by shots; the warp pad's screen as the USA data's,
-  where it was empty before; fingerprints the same in English and Spanish for 9981 steps; `identical` and `menu` pass. Not seen: a room's
-  picture on the warp screen (the bot leaves the pad at once) and the name entry screen.
+  where it was empty before; fingerprints the same in English and Spanish for 9981 steps; `identical` and `menu` pass. Then by shots
+  against the report's PS1 ones: the warp screen's SALA GUERRA 2 and the name entry screen. That found the name entry's J, N, S and Z
+  drawn as rubbish: a byte or two in the program and overlays that read as one letter (;z, N´) had been kept as words and matched the
+  keys, so a word has two letters or digits at least now (P1 the shortest), 139 words.
 
 ## Saves from a PS1 memory card
 
