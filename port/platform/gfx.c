@@ -136,6 +136,20 @@ static int BaseStale;
 /* UNLIMITED (fps 0): a picture's place between the two frames goes by the clock, as their number in a frame isn't fixed */
 static int Unlimited;
 static Uint64 FrameStart, FrameLength;
+/* UNLIMITED goes by the game's own clock, a step every 60th as it's due (host_wait_vblank, gfx_step_at), not by when a frame got done:
+   a present that's held up (vsync, or a frame limiter outside the game such as RivaTuner's, which holds each picture back to its own
+   rate) holds up the steps after it, and a frame done late by the wall clock was drawn as if the game had paused, then jumped. And a
+   picture is of the moment it'll be shown, not the moment it's started: held up, it shows as the last one did and a gap later, the gap
+   pictures have lately come at (ShownAt, ShownGap), so the game's time is drawn a gap behind that, evenly, however late it was begun. */
+static Uint64 StepAt;
+static Uint64 ShownAt, ShownGap;
+/* A test: hold each picture back to the next of so many a second, as a frame limiter outside the game does (--pretend-cap); and how
+   evenly the game's time goes on from one picture to the next, against how much real time does (--pace-log) */
+static int PretendCap;
+static Uint64 PretendSlot;
+static int PaceLog;
+static Uint64 IdealPrev, IdealStart, PaceLastShown, PaceCount, PaceHolds;
+static double PaceLastGame, PaceErr, PaceReal;
 
 static int AtlasSize = ATLAS_NORMAL;
 static int Upscale = 1;
@@ -2069,10 +2083,15 @@ void gfx_end_frame(void) {
         }
         StepsDone = 0;
         BaseStale = 1;
-        /* and as long as it took, for UNLIMITED: a 60th to a 15th of a second, so a stall (a load, a window drag) doesn't stretch the next */
-        FrameLength = FrameStart != 0 ? now - FrameStart : freq / 30;
+        /* and as long as it was by the game's clock, for UNLIMITED: a 60th to a 15th of a second, so a stall (a load, a window drag)
+           doesn't stretch the next */
+        Uint64 at = StepAt != 0 ? StepAt : now;
+
+        FrameLength = FrameStart != 0 ? at - FrameStart : freq / 30;
         FrameLength = FrameLength < freq / 60 ? freq / 60 : FrameLength > freq / 15 ? freq / 15 : FrameLength;
-        FrameStart = now;
+        FrameStart = at;
+        IdealPrev = IdealStart;
+        IdealStart = StepAt;
     }
     Tris = Shown;
     Shown = swap;
@@ -2113,14 +2132,80 @@ static int picture_fits(void) {
     return 1;
 }
 
+void gfx_step_at(uint64_t due) {
+    StepAt = due;
+}
+
+void gfx_pretend_cap(int rate) {
+    PretendCap = rate;
+}
+
+void gfx_pace_log(void) {
+    PaceLog = 1;
+}
+
+/* --pretend-cap: wait for the next slot, as a limiter does before it lets the picture through */
+static void pretend_cap_wait(void) {
+    Uint64 freq = SDL_GetPerformanceFrequency(), every = PretendCap > 0 ? freq / (Uint64)PretendCap : 0, now = SDL_GetPerformanceCounter();
+
+    if (every == 0) {
+        return;
+    }
+    PretendSlot = PretendSlot + every < now ? now : PretendSlot + every;
+    while ((now = SDL_GetPerformanceCounter()) < PretendSlot) {
+        Uint64 left = (PretendSlot - now) * 1000 / freq; /* (the counter read once: read again, it could be past the slot) */
+
+        if (left > 1) {
+            SDL_Delay((Uint32)(left - 1));
+        }
+    }
+}
+
+/* --pace-log: the game's moment a picture shows (by the game's clock, between the two frames it's drawn from) against when it's shown */
+static void pace_note(float t, Uint64 shown) {
+    Uint64 freq = SDL_GetPerformanceFrequency();
+    double game = ((double)IdealPrev + t * (double)(IdealStart - IdealPrev)) / (double)freq, real = (double)shown / (double)freq;
+
+    if (!PaceLog || IdealPrev == 0) {
+        return;
+    }
+    if (PaceLastShown != 0) {
+        double dg = game - PaceLastGame, dr = real - (double)PaceLastShown / (double)freq;
+
+        PaceErr += dg > dr ? dg - dr : dr - dg;
+        PaceReal += dr;
+        PaceHolds += dg <= 0;
+        if (++PaceCount % 600 == 0) {
+            printf("pace: %llu pictures, %.1f a second, the game's time off the real time's by %.2f ms a picture, %llu held\n",
+                   (unsigned long long)PaceCount, PaceCount / PaceReal, PaceErr * 1000 / PaceCount, (unsigned long long)PaceHolds);
+            fflush(stdout);
+        }
+    }
+    PaceLastGame = game;
+    PaceLastShown = shown;
+}
+
 void gfx_present(void) {
     if (Stepping) {
         StepsDone++;
         if (picture_fits()) {
             if (Unlimited) {
-                float t = (float)(SDL_GetPerformanceCounter() - FrameStart) / (float)FrameLength;
+                Uint64 now = SDL_GetPerformanceCounter(), freq = SDL_GetPerformanceFrequency(), gap;
+                /* when it'll be shown: now, or a gap after the last if it's to be held up till then. With vsync on, the screen paces the
+                   pictures and host_wait_vblank presents by the game's clock already: now (going by the last one jittered, 10 ms) */
+                Uint64 shows = ShownAt != 0 && ShownAt + ShownGap > now ? ShownAt + ShownGap : now;
+                Sint64 since = (Sint64)(VsyncOn ? now : shows - ShownGap) - (Sint64)FrameStart;
+                float t = since <= 0 ? 0.0f : (float)since / (float)FrameLength;
 
-                draw_shown(t >= 1 ? 1.0f : t);
+                t = t >= 1 ? 1.0f : t;
+                pretend_cap_wait();
+                draw_shown(t);
+                now = SDL_GetPerformanceCounter();
+                gap = ShownAt != 0 ? now - ShownAt : 0;
+                gap = gap > freq / 20 ? freq / 20 : gap;
+                ShownGap = (ShownGap * 7 + gap) / 8;
+                ShownAt = now;
+                pace_note(t, now);
             } else {
                 draw_shown(StepsDone >= StepsPerFrame ? 1.0f : (float)StepsDone / StepsPerFrame);
             }

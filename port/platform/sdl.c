@@ -391,8 +391,14 @@ void host_wait_vblank(void) {
             LastPicture += every;
             wait_until(LastPicture);
             gfx_present();
+            /* a present that was held up (vsync, or a frame limiter outside the game, RivaTuner's) took its time: the next picture
+               is from when it let go, or the held-up presents would follow each other through the whole step, and hold up the game */
+            if ((now = SDL_GetPerformanceCounter()) > LastPicture + every) {
+                LastPicture = now;
+            }
         }
         wait_until(end);
+        gfx_step_at(end);
         NextVblank += step;
         return;
     }
@@ -400,6 +406,7 @@ void host_wait_vblank(void) {
         wait_until(NextVblank + step * i / pictures);
         gfx_present();
     }
+    gfx_step_at(NextVblank + step);
     NextVblank += step;
 }
 

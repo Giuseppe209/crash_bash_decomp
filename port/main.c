@@ -904,6 +904,10 @@ int main(int argc, char **argv) {
             TurboFrom = ParseEpoch;
         } else if (strcmp(argv[i], "--depth-clip") == 0) {
             gfx_without_depth_clamp();
+        } else if (strcmp(argv[i], "--pretend-cap") == 0 && i + 1 < argc) {
+            gfx_pretend_cap(atoi(argv[++i]));
+        } else if (strcmp(argv[i], "--pace-log") == 0) {
+            gfx_pace_log();
         } else if (strcmp(argv[i], "--draw-every") == 0 && i + 1 < argc) {
             draw_every = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--skip-intro") == 0) {

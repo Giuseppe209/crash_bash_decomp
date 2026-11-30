@@ -52,6 +52,9 @@ void gfx_end_frame(void);
 void gfx_without_depth_clamp(void); /* a test run: draw as a device without depth clamping does (--depth-clip) */
 void gfx_draw_every(int frames); /* a test run: draw one frame in this many */ /* what was added is the game's new frame */
 void gfx_present(void);   /* draws and shows the next step towards it, at frame rates above the game's */
+void gfx_step_at(uint64_t due); /* the game's step now starting was due then (host_wait_vblank): UNLIMITED's pictures go by it */
+void gfx_pretend_cap(int rate); /* a test: each picture held back to the next of so many a second, as RivaTuner's limiter does */
+void gfx_pace_log(void);        /* a test: log how evenly the pictures follow the game's clock */
 /* The picture stays from frame to frame, as a PS1's screen does, until the game clears it. */
 void gfx_clear(uint8_t r, uint8_t g, uint8_t b);
 
