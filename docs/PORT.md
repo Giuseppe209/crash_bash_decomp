@@ -782,6 +782,13 @@ the frame rate 50, the flags word at 0x870 is 2 and the sum at 0x87C, and the he
 save the European game wrote (in RetroArch), imported and exported again for it, is the same block to the byte too. And the European game
 loads such a card, the port's own formatting and all, into the warp room.
 
+**Battle's levels from your saves.** On the PS1 a level Adventure unlocks is Battle's only once Circle is pressed on the level select
+("PRESS O BUTTON TO UNLOCK LEVELS", `UnlockCardLevels`), and again after each visit to Adventure, which clears them. The port opens the
+level select with those of the save that has the most of them already unlocked (`UnlockBestSaveLevels`, `titles.c`; the user's ask,
+2026-12-02, from GitHub issue 20). Circle still adds any the other saves have. Online every machine has the host's saves, so each
+unlocks the same (`online` passes). The same report found `UnlockCardLevels` stepping through the levels by the PS1's 16-byte records,
+where the port's are 24, so Circle unlocked every other level (Tank Wars' first and third); it reads them by their fields now.
+
 ## RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) installs PC recomps from their GitHub releases and keeps them up to date; the port is listed

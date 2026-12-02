@@ -2277,9 +2277,46 @@ s32 UnlockCardLevels(s32 arg0) {
     return count;
 }
 
+/* PC: the levels Adventure has unlocked are Battle's from the start, with no press of Circle: those of the save that has the most of them
+   (the user's ask, 2026-12-02, from GitHub issue 20). The PS1 asked for Circle each time the level select opened, as going to Adventure
+   clears them. Online every machine has the host's saves, so each unlocks the same. Circle still unlocks any more the other saves have. */
+static void UnlockBestSaveLevels(void) {
+    s32 best = -1, most = 0;
+    s32 i, j, k, n;
+
+    for (k = 0; k < 4; k++) {
+        const u8 *won = (const u8 *)&CardSlots[k].state;
+
+        if (*(const s32 *)CardSlots[k].summary == 0) {
+            continue;
+        }
+        for (n = 0, i = 0; i < 7; i++) {
+            for (j = 0; j < BattleArenas[i].count; j++) {
+                const BattleLevel *l = &BattleArenas[i].levels[j];
+
+                n += l->type == 2 && won[0xE4 + l->idx] != 0;
+            }
+        }
+        if (n > most) {
+            most = n;
+            best = k;
+        }
+    }
+    for (i = 0; best >= 0 && i < 7; i++) {
+        for (j = 0; j < BattleArenas[i].count; j++) {
+            const BattleLevel *l = &BattleArenas[i].levels[j];
+
+            if (l->type == 2 && ((const u8 *)&CardSlots[best].state)[0xE4 + l->idx] != 0) {
+                GameInfo[0xE4 + l->idx] = 1;
+            }
+        }
+    }
+}
+
 void LevelSelectInit(void) {
     subengine *sub;
 
+    UnlockBestSaveLevels();
     LevelSelectReload = 0;
     PlaceEngineSlot(0, (PlaceRec *)LevelSelectPlace);
     PlaceEngineSlot(2, (PlaceRec *)LevelSelectPlace0);
