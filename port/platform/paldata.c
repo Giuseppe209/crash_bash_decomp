@@ -223,13 +223,25 @@ static int read_word(PalRead read, void *ctx, const uint8_t *exe, size_t exe_siz
     return 1;
 }
 
+/* how many words the last pal_convert left English, for want of the program file */
+static int LastMissing;
+
+int pal_last_missing(void) {
+    return LastMissing;
+}
+
+/* Whether a program file is the European one paltable.c was made from: another's words would be at other places */
+static int program_is_known(const uint8_t *exe, size_t size) {
+    return exe != NULL && size == PalExeSize && SDL_crc32(0, exe, size) == PalExeCrc;
+}
+
 const char *pal_convert(PalRead read, void *ctx, const uint8_t *exe, size_t exe_size, const char *out, void (*progress)(double done)) {
     const char *problem = NULL;
     uint8_t *buf = malloc(CHUNK), *file = NULL;
     uint32_t crc = 0;
-    /* the table at the end: each file's sector and size; each language file's entry and its four others' sectors; their counts, the
-       version and the mark */
-    size_t table_size = PAL_FILES * 8 + (size_t)PalLanguageFileCount * 20 + 28;
+    /* the table at the end: each file's sector and size; each language file's entry and its four others' sectors; the hash of what
+       made it, where the words are, their counts, the version and the mark */
+    size_t table_size = PAL_FILES * 8 + (size_t)PalLanguageFileCount * 20 + 32;
     uint8_t *table = malloc(table_size), *lang = table != NULL ? table + PAL_FILES * 8 : NULL;
     int j, L;
     uint64_t at, written = 0;
@@ -241,6 +253,12 @@ const char *pal_convert(PalRead read, void *ctx, const uint8_t *exe, size_t exe_
         free(buf);
         free(table);
         return "Out of memory.";
+    }
+    LastMissing = 0;
+    if (exe != NULL && !program_is_known(exe, exe_size)) {
+        printf("data: that program file isn't the European disc's SCES_028.34 this knows, so its words aren't read from it\n");
+        exe = NULL;
+        exe_size = 0;
     }
     /* the whole European file, by its CRC: the one paltable.c was made from */
     for (at = 0; at < PalDatSize; at += CHUNK) {
@@ -342,6 +360,7 @@ const char *pal_convert(PalRead read, void *ctx, const uint8_t *exe, size_t exe_
             for (L = 0; L < PAL_LANGUAGES; L++) {
                 if (!have || !read_word(read, ctx, exe, exe_size, &PalStrings[j], L, word, sizeof(word))) {
                     word[0] = 0;
+                    LastMissing += L == 0;
                 }
                 if (!write_all(to, word, strlen(word) + 1)) {
                     problem = "The data can't be written. Is the disk full?";
@@ -361,7 +380,8 @@ const char *pal_convert(PalRead read, void *ctx, const uint8_t *exe, size_t exe_
         put32(table + table_size - 28, (uint32_t)(start / SECTOR));
         put32(table + table_size - 24, (uint32_t)size);
     }
-    /* their table, then its counts, its version and the mark that says it's there */
+    /* their table, then the hash of the tables it was made by, its counts, its version and the mark that says it's there */
+    put32(table + table_size - 32, pal_table_hash());
     put32(table + table_size - 20, (uint32_t)PalLanguageFileCount);
     put32(table + table_size - 16, PAL_FILES);
     put32(table + table_size - 12, PAL_TABLE_VERSION);
@@ -402,14 +422,72 @@ static int read_file(void *ctx, uint64_t at, void *buf, size_t size) {
     return SDL_SeekIO(io, (Sint64)at, SDL_IO_SEEK_SET) == (Sint64)at && SDL_ReadIO(io, buf, size) == size;
 }
 
+/* The European program file beside a CRASHBSH.DAT, or a folder up (the disc has CRASHBSH/CRASHBSH.DAT and SCES_028.34 at its root), if
+   it's the one paltable.c was made from: to free, or NULL */
+static uint8_t *program_beside(const char *dat, size_t *size) {
+    static const char *const Names[] = { "SCES_028.34", "sces_028.34", "SCES_028.34;1" };
+    static const char *const Up[] = { "", "../" };
+    char *folder = SDL_strdup(dat != NULL ? dat : ""), *cut;
+    size_t u, n;
+
+    if (folder == NULL) {
+        return NULL;
+    }
+    cut = SDL_strrchr(folder, '/');
+    if (SDL_strrchr(folder, '\\') > cut) {
+        cut = SDL_strrchr(folder, '\\');
+    }
+    if (cut != NULL) {
+        cut[1] = 0;
+    } else {
+        folder[0] = 0;
+    }
+    for (u = 0; u < SDL_arraysize(Up); u++) {
+        for (n = 0; n < SDL_arraysize(Names); n++) {
+            char *path;
+            void *exe;
+
+            if (SDL_asprintf(&path, "%s%s%s", folder, Up[u], Names[n]) < 0) {
+                continue;
+            }
+            exe = SDL_LoadFile(path, size);
+            if (exe != NULL && program_is_known(exe, *size)) {
+                printf("data: the European program file, %s, for the words only it has\n", path);
+                SDL_free(path);
+                SDL_free(folder);
+                return exe;
+            }
+            SDL_free(exe);
+            SDL_free(path);
+        }
+    }
+    SDL_free(folder);
+    return NULL;
+}
+
+int pal_program_beside(const char *dat) {
+    size_t size;
+    uint8_t *exe = program_beside(dat, &size);
+
+    SDL_free(exe);
+    return exe != NULL;
+}
+
 const char *pal_convert_file(const char *dat, const char *out, void (*progress)(double done)) {
     SDL_IOStream *io = SDL_IOFromFile(dat, "rb");
     const char *problem;
+    size_t size = 0;
+    uint8_t *exe;
 
     if (io == NULL) {
         return "The European disc's CRASHBSH.DAT can't be opened.";
     }
-    problem = pal_convert(read_file, io, NULL, 0, out, progress);
+    exe = program_beside(dat, &size);
+    problem = pal_convert(read_file, io, exe, exe != NULL ? size : 0, out, progress);
+    if (problem == NULL) {
+        pal_remember_source(out, dat);
+    }
+    SDL_free(exe);
     SDL_CloseIO(io);
     return problem;
 }
@@ -515,7 +593,105 @@ int pal_mainmenu_usa(int picture) {
     return -1;
 }
 
+/* A hash of what pal_convert puts in the data from paltable.c, so that data made by a build whose tables differ in any of it is made
+   again (it was a version someone had to raise, and an update's word sets went out without it: issue 21). What's only read as the game
+   plays (the font's letters, the warp rooms' screens, the mode text's roots) isn't in it: it needs nothing made again. */
+static uint32_t hash_u32(uint32_t h, uint32_t v) {
+    uint8_t b[4] = { (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24) };
+
+    return SDL_crc32(h, b, 4);
+}
+
+uint32_t pal_table_hash(void) {
+    uint32_t h = hash_u32(0, PAL_TABLE_VERSION);
+    int i, L;
+
+    h = hash_u32(hash_u32(h, PalDatSize), PalDatCrc);
+    for (i = 0; i < PAL_FILES; i++) {
+        h = hash_u32(hash_u32(hash_u32(h, PalFiles[i].sector), PalFiles[i].size), PalFiles[i].kind);
+    }
+    for (i = 0; i < PAL_FONT_GLYPHS; i++) {
+        h = hash_u32(h, (uint32_t)PalFontOrder[i]);
+    }
+    for (i = 0; i < PAL_INTERFACE_PICTURES; i++) {
+        h = hash_u32(h, (uint32_t)PalInterfaceOrder[i]);
+    }
+    h = hash_u32(hash_u32(h, PalTagSize[0]), PalTagSize[1]);
+    for (i = 0; i < PalLanguageFileCount; i++) {
+        h = hash_u32(hash_u32(h, PalLanguageFiles[i].entry), PalLanguageFiles[i].kind);
+        for (L = 0; L < PAL_LANGUAGES - 1; L++) {
+            h = hash_u32(hash_u32(h, PalLanguageFiles[i].v[L].sector), PalLanguageFiles[i].v[L].size);
+        }
+    }
+    for (i = 0; i < PalStringCount; i++) {
+        h = hash_u32(hash_u32(hash_u32(h, (uint32_t)PalStrings[i].sector), PalStrings[i].size), (uint32_t)PalStrings[i].scrambled);
+        for (L = 0; L < PAL_LANGUAGES; L++) {
+            h = hash_u32(h, PalStrings[i].offs[L]);
+        }
+    }
+    return h;
+}
+
 int pal_is_converted(const char *path) {
+    SDL_IOStream *io = path != NULL ? SDL_IOFromFile(path, "rb") : NULL;
+    uint8_t tail[32];
+    int is = 0;
+
+    if (io != NULL) {
+        Sint64 size = SDL_GetIOSize(io);
+
+        /* this build's: its version, and made by the same tables (pal_table_hash); any other is made again */
+        is = size >= 32 && SDL_SeekIO(io, size - 32, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, tail, 32) == 32 &&
+             memcmp(tail + 24, PAL_TABLE_MAGIC, 8) == 0 && u32(tail + 20) == PAL_TABLE_VERSION && u32(tail) == pal_table_hash();
+        SDL_CloseIO(io);
+    }
+    return is;
+}
+
+/* Where made data was made from (a disc image or a CRASHBSH.DAT), kept beside it in a file of its own (out, then .source), so that an
+   update whose tables differ can make it again from there by itself */
+static char *source_note(const char *out) {
+    char *note = NULL;
+
+    return out != NULL && SDL_asprintf(&note, "%s.source", out) >= 0 ? note : NULL;
+}
+
+void pal_remember_source(const char *out, const char *source) {
+    char *note = source_note(out), *full = NULL;
+    const char *path = source;
+
+    if (note == NULL || source == NULL) {
+        SDL_free(note);
+        return;
+    }
+    /* as a whole path: the game may start next time in another folder */
+    if (source[0] != '/' && source[0] != '\\' && !(source[0] != 0 && source[1] == ':') && SDL_strstr(source, "://") == NULL) {
+        char *here = SDL_GetCurrentDirectory();
+
+        if (here != NULL && SDL_asprintf(&full, "%s%s", here, source) >= 0) {
+            path = full;
+        }
+        SDL_free(here);
+    }
+    if (!SDL_SaveFile(note, path, SDL_strlen(path))) {
+        printf("data: where it was made from can't be kept (%s)\n", note);
+    }
+    SDL_free(full);
+    SDL_free(note);
+}
+
+char *pal_source(const char *out) {
+    char *note = source_note(out), *text = NULL;
+    size_t size = 0;
+
+    if (note != NULL) {
+        text = SDL_LoadFile(note, &size);
+        SDL_free(note);
+    }
+    return text;
+}
+
+int pal_is_made(const char *path) {
     SDL_IOStream *io = path != NULL ? SDL_IOFromFile(path, "rb") : NULL;
     char mark[8];
     int is = 0;
@@ -523,14 +699,41 @@ int pal_is_converted(const char *path) {
     if (io != NULL) {
         Sint64 size = SDL_GetIOSize(io);
 
-        uint8_t version[4];
-
-        /* this version's: one made before the languages is made again */
-        is = size >= 16 && SDL_SeekIO(io, size - 12, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, version, 4) == 4 && SDL_ReadIO(io, mark, 8) == 8 &&
-             memcmp(mark, PAL_TABLE_MAGIC, 8) == 0 && u32(version) == PAL_TABLE_VERSION;
+        is = size >= 16 && SDL_SeekIO(io, size - 8, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, mark, 8) == 8 && memcmp(mark, PAL_TABLE_MAGIC, 8) == 0;
         SDL_CloseIO(io);
     }
     return is;
+}
+
+int pal_missing_words(const char *path) {
+    SDL_IOStream *io;
+    uint8_t tail[28];
+    char *words = NULL;
+    uint32_t at, size, i;
+    int missing = 0, set = 0, empty = 0;
+
+    if (!pal_is_converted(path) || (io = SDL_IOFromFile(path, "rb")) == NULL) {
+        return 0;
+    }
+    /* the table's last 28 bytes: the words' sector and size, then the counts, the version and the mark (pal_convert) */
+    if (SDL_SeekIO(io, SDL_GetIOSize(io) - 28, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, tail, 28) == 28) {
+        at = u32(tail);
+        size = u32(tail + 4);
+        words = size > 0 && size < 0x100000 ? malloc(size) : NULL;
+        if (words != NULL && SDL_SeekIO(io, (Sint64)at * SECTOR, SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(io, words, size) == size) {
+            /* five strings a word, each ending in a zero: a word with all five empty is one only the program file has */
+            for (i = 0; i < size; i++) {
+                empty += i == 0 || words[i - 1] == 0 ? words[i] == 0 : 0;
+                if (words[i] == 0 && ++set == PAL_LANGUAGES) {
+                    missing += empty == PAL_LANGUAGES;
+                    set = empty = 0;
+                }
+            }
+        }
+        free(words);
+    }
+    SDL_CloseIO(io);
+    return missing;
 }
 
 int pal_is_file(const char *path) {

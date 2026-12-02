@@ -216,6 +216,10 @@ const char *disc_extract_progress(const char *image, const char *out, void (*pro
             }
             problem = pal_convert(read_dat_bytes, &dd, program, program != NULL ? exe.size : 0, out, progress);
             free(program);
+            /* the image it's from, so that an update whose tables differ makes it again from there by itself (main.c) */
+            if (problem == NULL) {
+                pal_remember_source(out, image);
+            }
             goto done;
         }
         problem = "That's another version of Crash Bash. Only the USA (SCUS-94570) and European (SCES-02834) versions are supported.";
@@ -339,6 +343,47 @@ int disc_find_beside(const char *out, const char **problem) {
 
     *problem = NULL;
     return (base != NULL && try_folder(base, out, problem)) || try_folder("./", out, problem);
+}
+
+int disc_remake(const char *out, const char *why) {
+    static const SDL_MessageBoxButtonData Buttons[] = {
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Play on" },
+        { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Choose a disc image" },
+    };
+    SDL_MessageBoxData box;
+    const char *message = why;
+
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        return 0;
+    }
+    memset(&box, 0, sizeof(box));
+    box.flags = SDL_MESSAGEBOX_INFORMATION;
+    box.title = "Crash Bash";
+    box.numbuttons = SDL_arraysize(Buttons);
+    box.buttons = Buttons;
+    for (;;) {
+        int pressed = 0;
+        char *image;
+        const char *problem;
+
+        box.message = message;
+        if (!SDL_ShowMessageBox(&box, &pressed) || pressed != 1) {
+            return 0;
+        }
+        image = ask_for_image();
+        if (image == NULL) {
+            if (NoDialog) {
+                return 0;
+            }
+            continue;
+        }
+        problem = disc_extract(image, out);
+        SDL_free(image);
+        if (problem == NULL) {
+            return 1;
+        }
+        message = problem;
+    }
 }
 
 /* Returns 1 with the data in place, or 0 if the player's chosen to leave. first says what's wrong already, if it's not NULL. */

@@ -637,12 +637,15 @@ through the menus, the hero select, the warp room, the rules and a game (Adventu
   language (`PalModeTextRoots`). Read with the USA's layout, the European rules never showed, in any language (fixed 2026-11-26). The game
   reads the English. For drawing, `ModeTextLanguage` reads the language's copy beside it and pairs their strings set by set (a mode's
   menus are 9 sets of pages): each set's strings in order, each once, aligned by how they're drawn (the record's font and whether it's
-  centred), as a language can have a wording more or lay a set out on more pages. `DrawSysText` and `SysGetLen` draw and measure the
+  centred), as a language can have a wording more or lay a set out on more pages: the best run of pairs in order, a pair drawn the same
+  way worth 3 and one in the same font but centred otherwise 2 (`pair_worth`). Until 2026-12-02 only the same way counted, and Keg
+  Kaboom's COLLECT SHOCKWAVE TO IGNITE..., centred in English and not in the others, stayed English while its EXIT drew the line's
+  translation, in all four (and Oxide Ride's rules in Spanish, its mines line in Italian). `DrawSysText` and `SysGetLen` draw and measure the
   pair (`ModeTextHeard`). The layout stays the English's, so a translation with more lines than its English is drawn smaller, to fit
   (at most to half): the European game gives it a page more, which would change the game.
 - **Words in the code** (menus, the pause menu, the hero select's title...): the European code's five-language sets, found by
   `pal_table.mjs` and written into the made file, then `pal_text` gives `DrawSysText` and `SysGetLen` the language's in place of the
-  English. A word only the disc's program has needs the disc image (a `CRASHBSH.DAT` alone hasn't it): it stays English then. The sets
+  English. A word only the disc's program has (43 of them: the pause and battle-win menus, their questions, YES and NO, the options' sound and controller pages) needs the program file, `SCES_028.34`: from a disc image it's there; with a `CRASHBSH.DAT` alone it's looked for beside it and a folder up, as on the disc, and taken if its size and CRC are the ones `pal_table.mjs` recorded (`PalExeSize`, `PalExeCrc`). Without it those words stay English, and the player is told so once, as the data is made (a Spanish player's report, GitHub issue 21, 2026-12-02: made from the DAT alone, they saw them English and didn't know why). Data made so is made again when the program file turns up beside the DAT (`pal_missing_words`: a word with its five strings all empty), and the log says how many stay English. Data made by another build is made again by itself (2026-12-02, the user's word: an update's changes to it shouldn't need the player). Made data keeps a hash of what `pal_convert` took from `paltable.c` (`pal_table_hash`: the files' places, the font's and interface's orders, the language files, the words), so any change to the tables makes it stale with no version to remember; only what's read as the game plays (the font's letters, the warp rooms' screens, the mode text's roots) is left out, as it needs nothing made again. A change to how `pal_convert` makes it raises `PAL_TABLE_VERSION`, which the hash has too. Where it was made from, the disc image or the DAT, is kept beside it in `CRASHBSH.DAT.source` (`pal_remember_source`); on the first start after an update it's made again from there (`main.c`), and if that's gone (moved, or an Android chooser's file that can't be opened again) the player's asked to choose the image again, or play on (`disc_remake`). Older data still plays as it is till then (`read_own_table`). The sets
   come four ways: five strings in a row with a table of pointers to them; five arrays of strings; a table of five pointers to strings
   apart; and, for the title menus (the main menu, players, Adventure, battle), a table of five pointers to a copy of the menu's panel
   records for each language, whose strings in the same places are one word. That last is surest, and takes a word's place from a run of
@@ -654,9 +657,11 @@ through the menus, the hero select, the warp room, the rules and a game (Adventu
   `sound.c` gives the mixer the language's copy of the same file (`audio_bank_heard`), the same programs and tones with that language's
   samples. A note on it plays its English voice unheard and a heard voice beside it, outside the game's 24, with the language's sample:
   it follows the English voice's volume, pitch and key-off, and plays on to its own end (`audio.c`, Heard).
-- **Letters**: the European font's accented letters (`PalGlyphs`, from its `InitSysFont`), with its flags: 4 for an accent above, a
+- **Letters**: the European font's accented letters, ¡ and ¿ (`PalGlyphs`, from its `InitSysFont`, codes as Latin-1: ¡ 0xA1, ¿ 0xBF, both cases of each accented letter with the capital's picture), with its flags: 4 for an accent above, a
   taller picture, which `DrawSysText` draws 6 lines higher on the big page and 2 on the small, as the European one does (Ç's cedilla is
-  below and has none on the big page).
+  below and has none on the big page). Until 2026-12-02 every code was 0x20 low: the program stores A's picture for both A and a, and
+  `pal_table.mjs` took a's store for A's, so ¡ drew as Á and ¿ as nothing (issue 21). The lowest store is A's; 0xFC to 0xFF stay the
+  button icons, which the European game stores over its ü.
 - **The hero select's player tags**: P1 in English, J1 in French and Spanish, S1 in German, G1 in Italian (the main menu's pictures,
   above).
 - **The pause frame's words** (PAUSED and RULES, pictures in the interface): the European disc has the interface once more for each
@@ -709,6 +714,14 @@ fingerprint fault: while a level loads the main heap is emptied and `NASActiveHe
 language's file on another machine, so a French and an English Tournament were told apart for 65 steps though the games were the same.
 The objects are now counted only from `ResetNasLists` until the main heap is next emptied (`NasHeapLive`).
 
+Again on 2026-12-02 (issue 21, the user's ask: every menu), in all four, 161 runs each (`scratch/english_sweep.mjs`, not kept in git:
+the Adventure bot, every challenge's start, every mode through the level selector with its rules, pause, the pause options' pages and
+the exit question, a Battle and a Tournament played out by `--bot`, and the title menus' rows): beyond the above only the cheat menu
+(LEVEL SELECTOR, CHEAT FLAGS, TWEAK AWARDS and their prompts; the European disc's pause sets all point at one English CHEAT MENU), the
+port's VIDEO rows and launcher words, each language's own name on its row, and the Italian Bearminator's PRESS TO FIRE MISSILE, whose
+record on the disc is empty. The mode text's pairing was fixed for it (above). The log's runs need a window: with `--no-window` nothing
+is drawn, so nothing is logged.
+
 A Spanish player's report (GitHub issue 18, 2026-11-29) found the warp rooms English, their Save Game sign too, and the warp room
 selection screen empty. From it:
 - **The hub's words are scrambled on the disc.** The first 0x2000 bytes of five European overlays (848 and 1085 to 1087, and the hub's,
@@ -737,8 +750,8 @@ selection screen empty. From it:
   numbers, which are other meshes in the European model (a blank map entity among them), and the screen was empty: the European engine's
   own warp room table gives the numbers (`PalWarpFrames`, found by `pal_table.mjs`; `pal_warp_frame` in `hubcore.c`). The level signs
   (CRASHBALL, POLAR PANIC) are English in the European game too.
-- Made data says its words' version at its end (`PAL_TABLE_VERSION` 5); a CRASHBSH.DAT made with older words keeps working, with what it
-  has (`read_own_table`). Some of the report's PS1 lines aren't on this disc (SCES-02834) in any form, so it was likely another release's.
+- Made data says its words' version at its end (`PAL_TABLE_VERSION`, 6 since the tables' hash, above); a CRASHBSH.DAT made with older words
+  keeps working, with what it has (`read_own_table`), until it's made again. Some of the report's PS1 lines aren't on this disc (SCES-02834) in any form, so it was likely another release's.
 - Checked (2026-11-30): the Adventure bot in Spanish, French, German and Italian to 20% (warp rooms 1 and 2, Papu Papu beaten),
   `untranslated:` only TESTING in each; the warp room's prompt and sign in Spanish by shots; the warp pad's screen as the USA data's,
   where it was empty before; fingerprints the same in English and Spanish for 9981 steps; `identical` and `menu` pass. Then by shots

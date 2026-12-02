@@ -78,7 +78,7 @@ extern const PalLanguageFile PalLanguageFiles[];
 extern const int PalLanguageFileCount;
 extern const PalGlyph PalGlyphs[];
 extern const int PalGlyphCount;
-extern const unsigned PalDatSize, PalDatCrc;
+extern const unsigned PalDatSize, PalDatCrc, PalExeSize, PalExeCrc;
 extern const PalFile PalFiles[PAL_FILES];
 extern const short PalFontOrder[PAL_FONT_GLYPHS];
 extern const short PalInterfaceOrder[PAL_INTERFACE_PICTURES];
@@ -108,8 +108,22 @@ int pal_is_size(int64_t size);
 /* The European CRASHBSH.DAT read by read, made into out: the USA's files in the USA's order, then their table (archive.c reads it).
    NULL, or what's wrong: another European disc's, or it can't be read or written. progress, if not NULL, from 0 to 1 */
 const char *pal_convert(PalRead read, void *ctx, const uint8_t *exe, size_t exe_size, const char *out, void (*progress)(double done));
-/* The same, from a CRASHBSH.DAT file (no program file: the words that are only in it stay English) */
+/* The same, from a CRASHBSH.DAT file, with the program file (SCES_028.34) if it's beside it or a folder up, as on the disc: without it
+   the words that are only in it stay English */
 const char *pal_convert_file(const char *dat, const char *out, void (*progress)(double done));
+/* How many of the words the last pal_convert left English, as they're only in the program file and it hadn't that (or another) */
+int pal_last_missing(void);
+/* Whether the European program file is beside a CRASHBSH.DAT, or a folder up, and is the one paltable.c was made from */
+int pal_program_beside(const char *dat);
+/* How many words a made file has none of, as it was made without the program file: 0 for one that has them all, or isn't made */
+int pal_missing_words(const char *path);
+/* Whether a file is one made by pal_convert, of any version (pal_is_converted: of this one) */
+int pal_is_made(const char *path);
+/* The hash of what pal_convert takes from paltable.c, which made data keeps: one made by other tables is made again */
+uint32_t pal_table_hash(void);
+/* Where the data at out was made from, kept beside it (out.source), and read back: to SDL_free, or NULL if it isn't known */
+void pal_remember_source(const char *out, const char *source);
+char *pal_source(const char *out);
 
 /* A file of a converted archive as the game reads it in a language (the machine's: only drawn), if it isn't as the archive has it
    (PAL_PICTURES): a copy as long, to free, or NULL */
@@ -133,8 +147,9 @@ void pal_font_glyphs(int16_t *lookup, uint8_t *flags);
 
 /* A converted file ends with its table: the last bytes, PAL_TABLE_MAGIC, after the table's size; version 2 has the languages' too, and
    3 where the words are (archive.c) */
-#define PAL_TABLE_VERSION 5 /* 3: the words too; 4: the words of every overlay, each with its home, and the aliases (pal_table.mjs); 5: the
-                              scrambled overlays' words (the hub's) */
+#define PAL_TABLE_VERSION 6 /* 3: the words too; 4: the words of every overlay, each with its home, and the aliases (pal_table.mjs); 5: the
+                              scrambled overlays' words (the hub's); 6: the hash of the tables it was made by
+                              (pal_table_hash), before where the words are */
 #define PAL_TABLE_MAGIC "CBUSAIDX"
 
 #endif
