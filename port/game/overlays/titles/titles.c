@@ -2243,81 +2243,36 @@ int ApproachSpeed(int a0, int a1, int a2, int a3, int a4) {
     return a2;
 }
 
+/* The levels a save in the card's slots has won, that this game hasn't: how many, and with arg0 set, they're this game's too. A level
+   that's unlocked (type 2) is its game mode's trophy, won[0][mode] (GameInfo[0xE4 + mode]).
+   PC: by the records' own fields. The PS1 stepped through each arena's list four words a record, its 16 bytes; here a record holds a
+   64-bit pointer and is 24, so that read every other record's start wrong, and only half the levels a save had won were unlocked
+   (Tank Wars' first and third: a player's report, GitHub issue 20). */
 s32 UnlockCardLevels(s32 arg0) {
-    s32 *p;
-    s32 *q;
-    s32 j;
-    BattleArena *e;
-    s32 count;
-    u8 *g;
-    s32 i;
-    s32 found;
-    u8 *tbl;
+    s32 count = 0;
+    s32 i, j, k;
 
-    e = BattleArenas;
-    count = 0;
-    i = count;
-    tbl = (u8 *)&CardSlots[0].state;
-outer:
-    if (i < 7) {
-        j = 0;
-        p = (s32 *)e->levels;
-        q = p + 1;
-        g = GameInfo;
-    inner:
-        if (j < e->count) {
-            if (p[0] == 2) {
-                s32 n;
-                s32 idx = q[0];
-                u8 *gg;
-                do { do { do { do {
-                    gg = (u8 *)((u8 *)g + idx);  /* matching: an int sum, like PickCpuHeroes' */
-                } while (0); } while (0); } while (0); } while (0);
-                if (gg[0xE4] == 0) {
-                    s32 k;
-                    u8 *b;
-                    do {
-                        n = idx;
-                    } while (0);
-                    k = 0;
-                    b = tbl;
-                    while (1) {
-                        if (k >= 4) {
-                            break;
-                        }
-                        if ((b + n)[0xE4] != 0) {
-                            goto hit;
-                        }
-                        b += 0x194;
-                        k++;
-                    }
-                    found = 0;
-                ktest:
-                    if (found) {
-                        do {
-                            count++;
-                        } while (0);
-                        if (arg0 != 0) {
-                            g[q[0] + 0xE4] = 1;
-                        }
-                    }
+    for (i = 0; i < 7; i++) {
+        const BattleArena *e = &BattleArenas[i];
+
+        for (j = 0; j < e->count; j++) {
+            const BattleLevel *l = &e->levels[j];
+
+            if (l->type != 2 || GameInfo[0xE4 + l->idx] != 0) {
+                continue;
+            }
+            for (k = 0; k < 4; k++) {
+                if (((const u8 *)&CardSlots[k].state)[0xE4 + l->idx] != 0) {
+                    break;
                 }
             }
-            do {
-                q += 4;
-                p += 4;
-                j++;
-            } while (0);
-            goto inner;
-        hit:
-            found = 1;
-            goto ktest;
+            if (k < 4) {
+                count++;
+                if (arg0 != 0) {
+                    GameInfo[0xE4 + l->idx] = 1;
+                }
+            }
         }
-        do {
-            e++;
-        } while (0);
-        i++;
-        goto outer;
     }
     return count;
 }
