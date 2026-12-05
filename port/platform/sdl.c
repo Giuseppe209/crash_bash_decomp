@@ -53,6 +53,8 @@ static bool PretendKeys[SDL_SCANCODE_COUNT];
    closes it as the window's close does, the next time the events are read (the user's word, 2026-11-23: "is it possible to map esc key
    to close the test down"); a pretend Esc (--key-press N ESCAPE) too, for a test */
 static int EscClosing;
+/* Esc pressed while the launcher's open, which quits it (host_esc_pressed) */
+static int EscForLauncher;
 
 static int esc_closes(void) {
     return settings()->testing || settings()->test_aim || settings()->test_adventure;
@@ -903,6 +905,7 @@ int host_poll(void) {
             } else if (e.key.scancode == SDL_SCANCODE_ESCAPE && !e.key.repeat && esc_closes()) {
                 EscClosing = 1;
             } else if (!e.key.repeat) {
+                EscForLauncher |= e.key.scancode == SDL_SCANCODE_ESCAPE && launcher_open();
                 save_state_key(e.key.scancode);
                 KeyPressed = e.key.scancode;
                 UsingPad = 0;
@@ -1091,6 +1094,13 @@ int host_typed(void) {
     return key;
 }
 
+int host_esc_pressed(void) {
+    int was = EscForLauncher;
+
+    EscForLauncher = 0;
+    return was;
+}
+
 int host_key_pressed_any(void) {
     int key = KeyPressed;
 
@@ -1164,6 +1174,7 @@ void host_pretend_key(int key, int down) {
             EscClosing = 1;
         }
         if (down && !PretendKeys[key]) {
+            EscForLauncher |= key == SDL_SCANCODE_ESCAPE && launcher_open();
             save_state_key(key);
             KeyPressed = key;
             UsingPad = 0;

@@ -1594,6 +1594,12 @@ async function controls(args) {
             want: ['CROSS is key J', 'keys and buttons as they were', 'play'],
         },
         {
+            /* Esc quits from the launcher, as QUIT does, from a page too */
+            name: 'keyboard: Esc quits, from the CONTROLS page',
+            args: [...page, '--key-press', '260', 'ESCAPE', '--frames', '400'],
+            want: ['quit'],
+        },
+        {
             /* a test run starts with the game's own prompts: right twice, then left */
             name: 'PROMPTS: THE GAME\'S OWN, right to XBOX and PLAYSTATION, and left back to XBOX',
             args: [...press(...prompts, [260, RIGHT], [280, RIGHT], [300, LEFT]), ...out(330), '--press', '420', CROSS, '--frames', '480'],

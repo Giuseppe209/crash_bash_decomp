@@ -533,13 +533,14 @@ in its own fonts, Lilita One and Inter (SIL Open Font License, fetched by CMake 
   settings, `settings_apply`). The CONTROLS page's previews are the stick's deadzone, drawn over the game, and the button pictures the
   game will show.
 - **Examples** for the VIDEO rows whose change is hard to see in a moving game (the user's ask, 2026-12-05: antialiasing zoomed in
-  was hard to see): RESOLUTION, FRAME RATE, VSYNC, ANTIALIAS, TEXTURES and UPSCALE show the same moving scene twice in the preview,
-  the PlayStation's way on the left and the player's on the right, following the value as it changes (`draw_example`). They're
-  drawn by a small rasteriser of the launcher's own as squares, a pixel each, so pixels, samples and texels show as big as they
-  need to: a turning star and a thin bar for ANTIALIAS (1 sample against the player's 2, 4 or 8), and with a crate's face for
-  RESOLUTION (240 lines against the player's), the crate alone for TEXTURES (nearest against blended texels) and UPSCALE (rounded
-  off and kept crisp, an illustration of what the upscaler does); a ball round a ring drawn at 30 FPS and at the player's rate, with
-  where it was drawn before fading behind it; and bars sliding across, torn at a wandering line with VSYNC off.
+  was hard to see; and in the game's own models, not made-up ones, the user's word): RESOLUTION, FRAME RATE, VSYNC, ANTIALIAS,
+  TEXTURES, UPSCALE and ICONS split the preview, the demo's frame as the PlayStation drew it on the left and the player's on the
+  right, zoomed in on the same place, following the value as it changes (`draw_example`). The left is a second picture `gfx.c`
+  draws only while the launcher asks for it (`gfx_want_psx`, `gfx_psx_picture`): the same frame's triangles at step 1, into a
+  240-line target the window's shape, 1 sample, nearest texels. UPSCALE's left is that picture with the upscaled textures (the
+  atlas is shared), so OFF is told by its label; VSYNC off tears the right half at a wandering line, as a screen would.
+- **Esc quits** the launcher (as QUIT does: settings saved), unless a control is set to Esc, a key is being set, or the JOIN code
+  is being typed.
 - **PLAY starts the game again from its beginning** (`platform_restart`, as an online game does: Online play, The start), without
   the demo that played behind and with the settings as they are, so the game's the same a fresh start gives (`playtest.mjs
   identical`). With two or more controllers it opens the players screen first.

@@ -129,4 +129,9 @@ int gfx_window_point(float wx, float wy, float *x, float *y);
 /* Saves the next frame as a PNG. */
 void gfx_screenshot(const char *path);
 
+/* The launcher's VIDEO examples: the frame drawn again as the PlayStation drew it (240 lines, one sample, square texels), while on.
+   Its picture, a GPU texture, and its size; or NULL till it's been drawn */
+void gfx_want_psx(int on);
+void *gfx_psx_picture(int *w, int *h);
+
 #endif
