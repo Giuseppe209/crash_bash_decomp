@@ -249,7 +249,7 @@ fonts are Lilita One, by Juan Montoreano, and Inter, by Rasmus Andersson, under
 the SIL Open Font License (in LICENSE.txt). The menu's own CREDITS tab has more.
 
 
-TRANSLATING THE MENU
+TRANSLATING THE LAUNCHER
 
 The words of the menu the game opens with are in lang/en.txt. To translate them,
 copy it in the lang folder, named for your language (fr.txt, pt-BR.txt...),

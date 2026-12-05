@@ -1724,6 +1724,259 @@ void right_side(ImDrawList *d, float x, float top, float bottom, const char *tit
 }
 
 /* A row of the list on the left: its words, its value between arrows, lit if it's chosen. Clicks and pointing are kept as acts */
+/* --- the VIDEO page's examples ---
+   For the rows whose change is hard to see in the game at a glance: the same moving scene twice, the PlayStation's way on the left and
+   the player's on the right, drawn pixel by pixel as squares (a small rasteriser here), so its pixels, samples and texels show as big
+   as they need to. They follow the row's value as it changes. */
+
+int example_of(int video) {
+    return video == VIDEO_RENDER || video == VIDEO_FPS || video == VIDEO_VSYNC || video == VIDEO_ANTIALIAS || video == VIDEO_TEXTURES ||
+           video == VIDEO_UPSCALE;
+}
+
+struct Rgb {
+    float r, g, b;
+};
+
+Rgb mix(Rgb a, Rgb b, float t) {
+    return { a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t };
+}
+
+/* A crate's face, 8 texels square: a light rim, an X of dark planks on orange */
+const Rgb TexColours[3] = { { 90, 48, 22 }, { 214, 122, 42 }, { 250, 204, 128 } };
+
+int tex_index(int i, int j) {
+    i = i < 0 ? 0 : i > 7 ? 7 : i;
+    j = j < 0 ? 0 : j > 7 ? 7 : j;
+    return i == 0 || j == 0 || i == 7 || j == 7 ? 2 : i == j || i + j == 7 ? 0 : 1;
+}
+
+/* The face at (u, v) in 0..1: its texel as it is (0), blended (1), or blended and made crisp again with rounded corners, as upscaling
+   does (2, sharper for a bigger upscale) */
+Rgb tex_sample(float u, float v, int how, int upscale) {
+    if (how == 0) {
+        return TexColours[tex_index((int)floorf(u * 8), (int)floorf(v * 8))];
+    }
+    float fu = u * 8 - 0.5f, fv = v * 8 - 0.5f;
+    int i0 = (int)floorf(fu), j0 = (int)floorf(fv);
+    float tu = fu - i0, tv = fv - j0, w[3] = { 0, 0, 0 };
+
+    w[tex_index(i0, j0)] += (1 - tu) * (1 - tv);
+    w[tex_index(i0 + 1, j0)] += tu * (1 - tv);
+    w[tex_index(i0, j0 + 1)] += (1 - tu) * tv;
+    w[tex_index(i0 + 1, j0 + 1)] += tu * tv;
+    if (how == 2) {
+        float k = upscale >= 4 ? 0.05f : 0.09f, sum = 0;
+
+        for (float &x : w) {
+            float t = SDL_clamp((x - 0.5f + k) / (2 * k), 0.0f, 1.0f);
+            x = t * t * (3 - 2 * t);
+            sum += x;
+        }
+        for (float &x : w) {
+            x = sum > 0 ? x / sum : 1.0f / 3;
+        }
+    }
+    Rgb c = { 0, 0, 0 };
+    for (int k = 0; k < 3; k++) {
+        c.r += TexColours[k].r * w[k];
+        c.g += TexColours[k].g * w[k];
+        c.b += TexColours[k].b * w[k];
+    }
+    return c;
+}
+
+int in_polygon(const float *xy, int n, float x, float y) {
+    int in = 0;
+
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        float xi = xy[i * 2], yi = xy[i * 2 + 1], xj = xy[j * 2], yj = xy[j * 2 + 1];
+
+        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+            in = !in;
+        }
+    }
+    return in;
+}
+
+/* What a scene is made of this frame: a turning star and a thin bar (edges, for antialiasing), and a crate's face (texels) */
+struct Scene {
+    int star, bar, crate;
+    float star_xy[20];
+    float bar_c, bar_s, crate_c, crate_s, crate_size;
+    int tex_how, upscale;
+};
+
+void scene_ready(Scene &sc, double t) {
+    float a = (float)(t * 0.35), b = (float)(t * -0.6), c = 0.28f * (float)sin(t * 0.5);
+
+    for (int i = 0; i < 10; i++) {
+        float r = i % 2 == 0 ? 0.36f : 0.15f, ang = a + i * 3.14159265f / 5;
+
+        sc.star_xy[i * 2] = r * sinf(ang);
+        sc.star_xy[i * 2 + 1] = -r * cosf(ang);
+    }
+    sc.bar_c = cosf(b);
+    sc.bar_s = sinf(b);
+    sc.crate_c = cosf(c);
+    sc.crate_s = sinf(c);
+}
+
+/* The colour at (x, y), from the scene's middle in units of the shorter side */
+Rgb scene_at(const Scene &sc, float x, float y) {
+    Rgb c = mix({ 24, 30, 58 }, { 52, 26, 70 }, SDL_clamp(y + 0.5f, 0.0f, 1.0f));
+
+    if (sc.crate) {
+        /* turned back into the face's own square */
+        float u = (sc.crate_c * x + sc.crate_s * y) / sc.crate_size + 0.5f, v = (-sc.crate_s * x + sc.crate_c * y) / sc.crate_size + 0.5f;
+
+        if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+            c = tex_sample(u, v, sc.tex_how, sc.upscale);
+        }
+    }
+    if (sc.star && in_polygon(sc.star_xy, 10, x, y)) {
+        c = { 255, 210, 63 };
+    }
+    if (sc.bar) {
+        float along = sc.bar_c * x + sc.bar_s * y, across = -sc.bar_s * x + sc.bar_c * y;
+
+        if (along > -0.46f && along < 0.46f && across > -0.012f && across < 0.012f) {
+            c = { 244, 246, 251 };
+        }
+    }
+    return c;
+}
+
+/* The scene in a rectangle, as cols pixels across, each the average of samples points in it */
+void raster(ImDrawList *d, const Scene &sc, float x, float y, float w, float h, int cols, int samples) {
+    float cell = w / (float)cols, side = SDL_min(w, h);
+    int rows = (int)ceilf(h / cell);
+
+    for (int j = 0; j < rows; j++) {
+        for (int i = 0; i < cols; i++) {
+            Rgb sum = { 0, 0, 0 };
+
+            for (int k = 0; k < samples; k++) {
+                /* spread over the pixel, a rotated grid as a GPU's are */
+                float ox = samples == 1 ? 0.5f : (k + 0.5f) / samples, oy = samples == 1 ? 0.5f : fmodf((k * 3 + 1.5f) / samples, 1.0f);
+                Rgb c = scene_at(sc, ((i + ox) * cell - w / 2) / side, ((j + oy) * cell - h / 2) / side);
+
+                sum.r += c.r;
+                sum.g += c.g;
+                sum.b += c.b;
+            }
+            float y0 = y + j * cell, y1 = SDL_min(y + (j + 1) * cell, y + h);
+            d->AddRectFilled(at(x + i * cell, y0), at(x + (i + 1) * cell, y1),
+                             IM_COL32((int)(sum.r / samples), (int)(sum.g / samples), (int)(sum.b / samples), 255));
+        }
+    }
+}
+
+/* FRAME RATE's: a ball round a ring, moved as often as that rate draws (0 is every frame the screen shows) */
+void example_rate(ImDrawList *d, float x, float y, float w, float h, int fps) {
+    double t = SDL_GetTicks() / 1000.0, per = fps > 0 ? 1.0 / fps : 0.0;
+    double q = per > 0 ? floor(t / per) * per : t;
+    float cx = x + w / 2, cy = y + h / 2 + 10, r = SDL_min(w, h) * 0.3f;
+    float a = (float)(q * 3.14159265 * 2 / 1.5);
+
+    d->AddRectFilled(at(x, y), at(x + w, y + h), IM_COL32(24, 30, 58, 255));
+    d->AddCircle(at(cx, cy), r * S, IM_COL32(255, 255, 255, 40), 48, 2 * S);
+    /* where it was drawn the last few times, fading: the further apart, the jerkier */
+    for (int k = 4; k >= 1; k--) {
+        float g = (float)((q - k * (per > 0 ? per : 1.0 / 240)) * 3.14159265 * 2 / 1.5);
+
+        d->AddCircleFilled(at(cx + r * sinf(g), cy - r * cosf(g)), 12 * S, IM_COL32(255, 210, 63, 150 - k * 30), 24);
+    }
+    d->AddCircleFilled(at(cx + r * sinf(a), cy - r * cosf(a)), 15 * S, IM_COL32(5, 7, 13, 255), 24);
+    d->AddCircleFilled(at(cx + r * sinf(a), cy - r * cosf(a)), 12 * S, Yellow, 24);
+}
+
+/* VSYNC's: bars sliding across; with it off, the screen shows part of one frame and part of the next, split at a line that wanders */
+void example_vsync(ImDrawList *d, float x, float y, float w, float h, int vsync) {
+    static unsigned seed = 1;
+    double t = SDL_GetTicks() / 1000.0;
+    float speed = w * 0.9f, phase = fmodf((float)t * speed, 60.0f);
+    float tear = vsync ? h : h * (0.25f + 0.5f * ((seed = seed * 1103515245u + 12345u) >> 16 & 1023) / 1023.0f);
+
+    d->AddRectFilled(at(x, y), at(x + w, y + h), IM_COL32(24, 30, 58, 255));
+    d->PushClipRect(at(x, y), at(x + w, y + h), true);
+    for (int part = 0; part < 2; part++) {
+        float y0 = part == 0 ? y : y + tear, y1 = part == 0 ? y + tear : y + h, p = phase + (part == 0 ? 0 : speed / 30.0f);
+
+        if (y1 <= y0) {
+            continue;
+        }
+        for (float bx = x - 60 + fmodf(p, 60.0f); bx < x + w; bx += 60) {
+            d->AddRectFilled(at(bx, y0), at(bx + 26, y1), IM_COL32(150, 162, 200, 255));
+        }
+    }
+    d->PopClipRect();
+}
+
+/* The example in the preview's box, for a VIDEO row that has one */
+void draw_example(ImDrawList *d, int video, const char *yours) {
+    const Settings *s = settings();
+    float x = PreviewX, y = PreviewY, w = PreviewW, h = PreviewH, half = (w - 4) / 2;
+    char left[64];
+    double t = SDL_GetTicks() / 1000.0;
+
+    box(d, x, y, w, h, IM_COL32(0, 0, 0, 255), 16);
+    d->PushClipRect(at(x, y), at(x + w, y + h), true);
+    for (int side = 0; side < 2; side++) {
+        float hx = x + side * (half + 4);
+        Scene sc = {};
+
+        scene_ready(sc, t);
+        switch (video) {
+        case VIDEO_ANTIALIAS:
+            sc.star = sc.bar = 1;
+            raster(d, sc, hx, y, half, h, 44, side == 0 ? 1 : SDL_max(1, s->antialias));
+            break;
+        case VIDEO_RENDER: {
+            /* the PlayStation's 240 lines, or the player's: what they choose, or the window's own */
+            int high = s->render_h, ww = 0, wh = 0;
+
+            if (high <= 0 && Window != nullptr && SDL_GetWindowSizeInPixels(Window, &ww, &wh)) {
+                high = wh;
+            }
+            sc.star = sc.bar = sc.crate = 1;
+            sc.crate_size = 0.62f;
+            raster(d, sc, hx, y, half, h, side == 0 ? 36 : SDL_clamp((int)(36.0f * SDL_max(high, 240) / 240.0f), 36, 150), 1);
+            break;
+        }
+        case VIDEO_TEXTURES:
+        case VIDEO_UPSCALE:
+            sc.crate = 1;
+            sc.crate_size = 0.72f;
+            sc.tex_how = side == 0 ? 0 : video == VIDEO_TEXTURES ? (s->smooth ? 1 : 0) : (s->upscale > 1 ? 2 : 0);
+            sc.upscale = s->upscale;
+            raster(d, sc, hx, y, half, h, 110, 1);
+            break;
+        case VIDEO_FPS: example_rate(d, hx, y, half, h, side == 0 ? 30 : s->fps); break;
+        case VIDEO_VSYNC: example_vsync(d, hx, y, half, h, side == 0 ? 1 : s->vsync); break;
+        }
+    }
+    d->PopClipRect();
+    /* which is which */
+    {
+        const char *ps = video == VIDEO_ANTIALIAS || video == VIDEO_UPSCALE ? text("value.off") : video == VIDEO_TEXTURES ? text("value.sharp")
+                         : video == VIDEO_FPS ? "30" : video == VIDEO_VSYNC ? text("value.on") : "320 \xC3\x97 240";
+        char right[128];
+
+        SDL_snprintf(left, sizeof(left), "%s: %s", text("example.playstation"), ps);
+        SDL_snprintf(right, sizeof(right), "%s: %s", text("badge.yours"), yours);
+        ImVec2 m = measure(Inter, 12, left);
+        box(d, x + 10, y + 10, m.x + 24, 30, IM_COL32(5, 7, 13, 220), 8);
+        box(d, x + 12, y + 12, m.x + 20, 26, Soft, 6);
+        say(d, Inter, 12, x + 22, y + 18, Ink, left);
+        m = measure(Inter, 12, right);
+        box(d, x + half + 14, y + 10, m.x + 24, 30, IM_COL32(5, 7, 13, 220), 8);
+        box(d, x + half + 16, y + 12, m.x + 20, 26, Yellow, 6);
+        say(d, Inter, 12, x + half + 26, y + 18, Ink, right);
+    }
+    d->AddRect(at(x, y), at(x + w, y + h), IM_COL32(255, 255, 255, 30), 16 * S, 2 * S);
+}
+
 void list_row(ImDrawList *d, float x, float y, float w, float h, const char *label, const char *value, const Glyph *label_glyph,
               const Glyph *value_glyph, int arrows, int lit, int dim, int act_what, int index) {
     ImU32 fg = lit ? Ink : dim ? Dim : White;
@@ -1925,8 +2178,9 @@ void draw_settings(ImDrawList *d, float top, float bottom) {
     char badge_text[128];
     row_default(r, def, sizeof(def));
     if (r.kind == R_VIDEO) {
-        zoom = r.id == VIDEO_RENDER || r.id == VIDEO_ANTIALIAS || r.id == VIDEO_TEXTURES || r.id == VIDEO_UPSCALE ? 1 : r.id == VIDEO_ICONS ? 2 : 0;
-        if (comparable(r.id)) {
+        zoom = r.id == VIDEO_ICONS ? 2 : 0;
+        /* an example says which is which itself */
+        if (comparable(r.id) && !example_of(r.id)) {
             if (Comparing == r.id) {
                 SDL_strlcpy(badge_text, text("badge.original"), sizeof(badge_text));
             } else {
@@ -1954,17 +2208,9 @@ void draw_settings(ImDrawList *d, float top, float bottom) {
             }
             gx += side + 12;
         }
-    } else if (r.kind == R_VIDEO && r.id == VIDEO_FPS) {
-        /* a ball across, moved as often as the frame rate draws */
-        int fps = Comparing == VIDEO_FPS ? 30 : settings()->fps;
-        double t = SDL_GetTicks() / 1000.0, per = fps > 0 ? 1.0 / fps : 0.0;
-        double q = per > 0 ? floor(t / per) * per : t;
-        double phase = fmod(q / 1.6, 2.0);
-        float f = (float)(phase < 1 ? phase : 2 - phase);
-        float bx = PreviewX + 30 + f * (PreviewW - 60);
-
-        d->AddCircleFilled(at(bx, PreviewY + PreviewH - 30), 15 * S, IM_COL32(5, 7, 13, 255), 24);
-        d->AddCircleFilled(at(bx, PreviewY + PreviewH - 30), 12 * S, Yellow, 24);
+    } else if (r.kind == R_VIDEO && example_of(r.id)) {
+        row_value(r, value, sizeof(value), gname, sizeof(gname));
+        draw_example(d, r.id, value);
     }
     (void)name;
 }
@@ -2170,9 +2416,10 @@ void draw_credits(ImDrawList *d, float top, float bottom) {
 
         box(d, x, y, w, h, IM_COL32(255, 255, 255, 18), 18);
         say(d, Inter, 13, x + 22, y + 18, Yellow, text("credits.translations"));
-        say(d, Inter, 13, x + 22 + measure(Inter, 13, text("credits.translations")).x + 20, y + 18, Soft, text("credits.translations.help"),
-            w - 80 - measure(Inter, 13, text("credits.translations")).x);
-        float ly = y + 54;
+        float hw = w - 80 - measure(Inter, 13, text("credits.translations")).x;
+        say(d, Inter, 13, x + 22 + measure(Inter, 13, text("credits.translations")).x + 20, y + 18, Soft, text("credits.translations.help"), hw);
+        /* the languages under however many lines that took */
+        float ly = y + SDL_max(54.0f, 18 + measure(Inter, 13, text("credits.translations.help"), hw).y + 16);
         for (int i = 0; i < NumLanguages; i++) {
             float lx = x + 24 + (i % per) * (lw + 12), cy = ly + (i / per) * (lh + 12);
             int lit = InBody && CreditsItem == i + 1, on = SDL_strcasecmp(text_language_code(i), settings()->launcher_language) == 0;

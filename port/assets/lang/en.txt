@@ -53,6 +53,8 @@ tag.pc = On this PC
 tag.default = Default: {1}
 badge.yours = YOURS
 badge.original = ORIGINAL
+# the VIDEO page's examples: the PlayStation's look on the left, the player's on the right
+example.playstation = PLAYSTATION
 
 # --- what player 1 plays with, at the top right ---
 device.keyboard = Keyboard
@@ -236,8 +238,8 @@ credits.port = THE PORT
 credits.prompts = BUTTON PROMPTS AND FONTS
 credits.prompts.body = Kenney's Input Prompts (kenney.nl), CC0.
 credits.fonts.body = Lilita One by Juan Montoreano, and Inter by Rasmus Andersson: SIL Open Font License 1.1.
-credits.translations = TRANSLATIONS
-credits.translations.help = To add a language, copy lang/en.txt beside the game to lang/<code>.txt, translate its lines, and send it in. A line left out shows in English.
+credits.translations = LAUNCHER TRANSLATIONS
+credits.translations.help = The words of this launcher only: the game's own are the disc's, and the European disc has English, French, German, Italian and Spanish. To add a language, copy lang/en.txt beside the game to lang/<code>.txt, translate its lines, and send it in. A line left out shows in English.
 credits.no_file = The game's own words only
 credits.done = {1}% done
 credits.source = the source
