@@ -16,6 +16,7 @@
 #endif
 #include "platform.h"
 #include "gfx.h"
+#include "launcher.h"
 #include "texpack.h"
 #include "touch.h"
 #include "upscale.h"
@@ -841,6 +842,7 @@ int gfx_init(void *window, const GfxConfig *config) {
     Shown = malloc(sizeof(Tri) * MAX_TRIS);
     Order = malloc(sizeof(int) * MAX_TRIS);
     Textures = malloc(sizeof(Cached) * MAX_TEXTURES);
+    launcher_gpu(Device, Window, (int)SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
     gfx_begin_frame();
     return 1;
 }
@@ -1674,6 +1676,48 @@ static void draw_overlay(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *swap, Uint32
 }
 
 /* Draws the shown frame, step of the way from where it was, and shows it. */
+/* The launcher's picture (launcher.cpp): the window's size, the game's picture with the launcher over it, then the window's whole; and
+   where a test's shot of it goes */
+static SDL_GPUTexture *LauncherPicture;
+static SDL_GPUTransferBuffer *LauncherShot;
+static Uint32 LauncherPictureW, LauncherPictureH;
+
+static int ready_launcher_picture(Uint32 w, Uint32 h) {
+    SDL_GPUTextureCreateInfo ti;
+    SDL_GPUTransferBufferCreateInfo bi;
+
+    if (LauncherPicture != NULL && LauncherPictureW == w && LauncherPictureH == h) {
+        return 1;
+    }
+    if (LauncherPicture != NULL) {
+        SDL_ReleaseGPUTexture(Device, LauncherPicture);
+        SDL_ReleaseGPUTransferBuffer(Device, LauncherShot);
+        LauncherPicture = NULL;
+        LauncherShot = NULL;
+    }
+    SDL_zero(ti);
+    ti.type = SDL_GPU_TEXTURETYPE_2D;
+    ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ti.width = w;
+    ti.height = h;
+    ti.layer_count_or_depth = 1;
+    ti.num_levels = 1;
+    LauncherPicture = SDL_CreateGPUTexture(Device, &ti);
+    SDL_zero(bi);
+    bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    bi.size = w * h * 4;
+    LauncherShot = LauncherPicture != NULL ? SDL_CreateGPUTransferBuffer(Device, &bi) : NULL;
+    if (LauncherShot == NULL) {
+        SDL_ReleaseGPUTexture(Device, LauncherPicture);
+        LauncherPicture = NULL;
+        return 0;
+    }
+    LauncherPictureW = w;
+    LauncherPictureH = h;
+    return 1;
+}
+
 static void draw_shown(float step) {
     static Run runs[MAX_TRIS];
     int numRuns = 0, overlay, overlay_bodies;
@@ -1682,6 +1726,7 @@ static void draw_shown(float step) {
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(Device);
     SDL_GPUTexture *swap = NULL;
     Uint32 sw = 0, sh = 0;
+    int shot_launcher = 0;
     GpuVert *gv;
     SDL_GPUCopyPass *copy;
     SDL_GPURenderPass *pass;
@@ -1944,6 +1989,9 @@ static void draw_shown(float step) {
         AcquireFailed++;
     } else if (swap != NULL) {
         SDL_GPUBlitInfo b;
+        /* the launcher (launcher.cpp) is drawn over the game in a picture of the window's size of its own, which goes to the window
+           whole, so that a test's shot has it as the window does */
+        SDL_GPUTexture *to = launcher_open() && ready_launcher_picture(sw, sh) ? LauncherPicture : swap;
 
         AcquireFailed = 0;
 
@@ -1951,29 +1999,62 @@ static void draw_shown(float step) {
         b.source.texture = Target;
         b.source.w = TargetW;
         b.source.h = TargetH;
-        b.destination.texture = swap;
+        b.destination.texture = to;
         fit_picture(sw, sh, &b.destination);
         b.load_op = SDL_GPU_LOADOP_CLEAR;
         b.filter = SDL_GPU_FILTER_LINEAR;
         SDL_BlitGPUTexture(cmd, &b);
-        if (overlay != 0) {
+        if (overlay != 0 && !launcher_open()) {
             draw_overlay(cmd, swap, overlay_first, overlay_bodies, overlay, overlay_alpha);
+        }
+        if (to == LauncherPicture) {
+            launcher_draw(cmd, LauncherPicture, (int)sw, (int)sh, Target, TargetW, TargetH);
+            SDL_zero(b);
+            b.source.texture = LauncherPicture;
+            b.source.w = sw;
+            b.source.h = sh;
+            b.destination.texture = swap;
+            b.destination.w = sw;
+            b.destination.h = sh;
+            b.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            b.filter = SDL_GPU_FILTER_NEAREST;
+            SDL_BlitGPUTexture(cmd, &b);
+            if (ShotPath != NULL) {
+                SDL_GPUCopyPass *c2 = SDL_BeginGPUCopyPass(cmd);
+                SDL_GPUTextureRegion src;
+                SDL_GPUTextureTransferInfo dst;
+
+                SDL_zero(src);
+                SDL_zero(dst);
+                src.texture = LauncherPicture;
+                src.w = sw;
+                src.h = sh;
+                src.d = 1;
+                dst.transfer_buffer = LauncherShot;
+                dst.pixels_per_row = sw;
+                dst.rows_per_layer = sh;
+                SDL_DownloadFromGPUTexture(c2, &src, &dst);
+                SDL_EndGPUCopyPass(c2);
+                shot_launcher = 1;
+            }
         }
     }
     if (ShotPath != NULL) {
         SDL_GPUFence *f = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        SDL_GPUTransferBuffer *from = shot_launcher ? LauncherShot : ShotXfer;
+        int w = shot_launcher ? (int)LauncherPictureW : TargetW, h = shot_launcher ? (int)LauncherPictureH : TargetH;
         SDL_Surface *s;
         void *px;
 
         SDL_WaitForGPUFences(Device, true, &f, 1);
         SDL_ReleaseGPUFence(Device, f);
-        px = SDL_MapGPUTransferBuffer(Device, ShotXfer, false);
-        s = SDL_CreateSurfaceFrom(TargetW, TargetH, SDL_PIXELFORMAT_ABGR8888, px, TargetW * 4);
+        px = SDL_MapGPUTransferBuffer(Device, from, false);
+        s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_ABGR8888, px, w * 4);
         if (s != NULL) {
             SDL_SavePNG(s, ShotPath);
             SDL_DestroySurface(s);
         }
-        SDL_UnmapGPUTransferBuffer(Device, ShotXfer);
+        SDL_UnmapGPUTransferBuffer(Device, from);
         ShotPath = NULL;
     } else {
         SDL_SubmitGPUCommandBuffer(cmd);

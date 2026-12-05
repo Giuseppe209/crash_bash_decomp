@@ -8,6 +8,7 @@
 #include "controls.h"
 #include "platform.h"
 #include "gfx.h"
+#include "launcher.h"
 #include "prompts.h"
 #include "savestate.h"
 #include "settings.h"
@@ -694,6 +695,10 @@ void host_mouse(HostMouse *out) {
 }
 
 void host_pretend_mouse(float x, float y, int left, int right, int wheel) {
+    /* the launcher's is its own, in its own units (launcher.cpp) */
+    if (launcher_open()) {
+        launcher_pretend_mouse(x, y, left, right, wheel);
+    }
     Pretending = 1;
     Mouse.on = 1;
     Mouse.moved |= x != Mouse.x || y != Mouse.y;
@@ -855,6 +860,7 @@ int host_poll(void) {
     device_log();
 
     while (SDL_PollEvent(&e)) {
+        launcher_event(&e);
         switch (e.type) {
         case SDL_EVENT_QUIT:
             settings_save();

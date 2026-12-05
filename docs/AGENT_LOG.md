@@ -43,7 +43,8 @@ leads**, add any new gotcha, and add one short entry at the top of the
     v1.1.0, 2026-11-11, the sticks' deadzone and the mouse in every menu; v1.0.0, 2026-11-10, brought online play and couch play), for
     Windows, Linux and Android.
     `node port/package.mjs` makes them (PORT.md, A release).
-  - Beyond the original: a launcher (PLAY, ONLINE, SETTINGS, QUIT); any window and render size, fullscreen, vsync and 30, 60 or
+  - Beyond the original: a launcher (PLAY, ONLINE, SETTINGS, CREDITS, QUIT: Dear ImGui over a live demo of the game, its words in
+    translatable files, PORT.md, The launcher; TRANSLATING.md); any window and render size, fullscreen, vsync and 30, 60 or
     120 FPS; widescreen, with each level's own scenery carried on at the sides; anti-aliasing, smooth textures, upscaling and crisp
     icons; mods of textures, files and BPS patches (MODDING.md); custom heroes, hero packs of glTF models in mods made with
     the hero tool (`herotool/`, HERO_PACKS.md; Ripper Roo and Pinstripe from the Crash Bandicoot disc were removed for them,
@@ -678,6 +679,695 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 ## Session log
 
 Newest first, a few lines each. Details are in the commits.
+
+- 2026-12-05: The launcher redone as design B (the user's pick of three mockups, after the old one in the game's menus outgrew its
+  screen): `platform/launcher.cpp`, Dear ImGui over the game, which plays its demo behind so VIDEO changes show live, with close-up
+  previews and Square to compare with the original. Tabs PLAY, ONLINE, SETTINGS (pages), CREDITS, QUIT; Kenney's glyphs follow
+  PROMPTS; PLAY always starts the game again (`--restart-on-play` gone). Its words are `port/assets/lang/en.txt`, built in and
+  copied beside the program as `lang/en.txt`; a `lang/<code>.txt` is a language (TRANSLATING.md). English only: other languages
+  are for people to write (the user's word). `settingsmenu.c` is now only the demo's driver. Tests moved to the new layout:
+  controls 9/9 (also Linux), pads, online 29/29, identical 18/18. Gotcha: the test logs' `launcher: opened URL` starts with
+  "open", so a filter for `launcher: open` needs the `# Agent log
+
+Read this first. It holds the current state, what to do next, open leads and
+the gotchas that still bite. Rules that apply to every match belong in
+[MATCHING.md](MATCHING.md) (the Diff patterns table), facts about the game in
+[ARCHITECTURE.md](ARCHITECTURE.md), and repo rules in
+[CONVENTIONS.md](CONVENTIONS.md): move them there rather than here.
+
+At the end of a session, update **Current state**, **Next** and **Open
+leads**, add any new gotcha, and add one short entry at the top of the
+**Session log**.
+
+## Current state (2026-11-12)
+
+- **The decomp is done.** Every game function matches: all 2537 in `main.exe`, the engine and the 14 slot overlays (100% of game
+  code bytes, 2026-10-26). All 564 PsyQ functions are Sony's own objects (281, plus `2MBYTE.OBJ`), and so is their `.data`, except
+  `bios_1.o`'s, which is C. `make check` and `make disc-check` are OK. Live figures: `decomp.py progress` / `docs/index.html`.
+- **The source is complete.** Every function, all rodata and all data are C. Every function is named, and all but one are typed
+  (`progress`: 2536/2537). Nothing is parked, and no `func_` or `D_` name is left in `src/`. What still comes from the disc is
+  Sony's `2MBYTE.OBJ` and the engine's two memory images (zeros in source builds); `make hidden` checks nothing else does (passed
+  2026-10-29).
+- **Matching rules.** C only, natural C first (CONVENTIONS.md, Matching rules): steering C counts as matched, and the gate refuses
+  inline asm. One recorded exception, `draw_verts`'s three register pins (2026-10-26). Three matches stay steering:
+  `InitialiseCHASE`, `RaceHeroesBump` and `PlotTransmuterBeam` (ROADMAP-A, Names and loose ends).
+- **Files.** `main/main` is nine files (`main`, `dbase`, `prims`, `scripts`, `sfx`, `nascalls`, `sound`, `music`, `card`), the engine
+  nine (`engine`, `panel`, `pause`, `heroes`, `gameflow`, `levelload`, `camera`, `asttable`, `entry`), `bash` three, and `papu`,
+  `bonk`, `n2o` and `hub` two each; every slot overlay's id word is its own unit. `src/ps1/` holds what only the PS1 build compiles.
+  Evidence: ARCHITECTURE.md, Files.
+- **The compiler.** gcc 2.8.1-psx `-O2 -G0 -fno-builtin` and maspsx `--aspsx-version=2.86`; the two gcc 2.7.2 + ASPSX units share
+  one setting. `tools/cc1/` rebuilds the cc1 from source byte for byte, for analysis variants only.
+- **Game data and discs.** Every `CRASHBSH.DAT` entry but the 15 code overlays extracts to editable files and packs back byte for
+  byte, and `card.py` reads and writes the memory-card save (ASSETS.md). `make shift-all` (every binary moved) boots and plays.
+- **The roadmap.** ROADMAP-A.md holds the done work: Phases 1 to 5, and ROADMAP-B's Parts 1 to 6 and all of Part 7 but two rows.
+  ROADMAP-B.md has those two: 7.9, online play (written, tested and hardened, and released in 1.0.0; left is the user's own game
+  between two machines on different networks), and 7.12.6, Adventure with the extra heroes (later, if at all). Taken off at the
+  user's word: modern lighting (7.7), the Mac (no Mac; 7.13 was done as Linux), the bosses as heroes and heroes from other discs.
+- **The PC port** (PORT.md) is native and 64-bit, with its own copy of the game's C in `port/game/`, which has to play the same as
+  retail and needn't match it.
+  - Windows (Direct3D 12) builds on the host with CMake. Linux (Vulkan) builds and is tested in `tools/dl`'s container, on a virtual
+    screen with software Vulkan: never yet on a real Linux desktop and graphics card. Android (Vulkan) builds in `tools/da`, is
+    tested in the emulator, and works on the user's phone; a phone that folds has only been tried in the emulator (7.15), as has its MOBILE FOLD option. No Mac.
+  - Releases are on GitHub, each with the user's OK: v0.1.0 (2026-11-01) to v1.6.0 (2026-11-28, the European disc in five languages, memory cards, UNLIMITED; v1.5.2, 2026-11-26, the hero tool starts on any PC and has no debug information; v1.5.1, 2026-11-24, PLAY after a while on the launcher no longer starts the demo; v1.5.0, 2026-11-24, custom heroes and the hero tool in place of Ripper Roo and Pinstripe, and fuller logs; v1.4.1, 2026-11-21, mouse buttons bound to controls work in the game's menus; v1.4.0, 2026-11-20, the team games' crash fixed, logs, RecompLauncher and achievements; v1.3.0, 2026-11-18, button prompts and mouse buttons; v1.2.0, 2026-11-13, phones that fold and the DATA page;
+    v1.1.0, 2026-11-11, the sticks' deadzone and the mouse in every menu; v1.0.0, 2026-11-10, brought online play and couch play), for
+    Windows, Linux and Android.
+    `node port/package.mjs` makes them (PORT.md, A release).
+  - Beyond the original: a launcher (PLAY, ONLINE, SETTINGS, CREDITS, QUIT: Dear ImGui over a live demo of the game, its words in
+    translatable files, PORT.md, The launcher; TRANSLATING.md); any window and render size, fullscreen, vsync and 30, 60 or
+    120 FPS; widescreen, with each level's own scenery carried on at the sides; anti-aliasing, smooth textures, upscaling and crisp
+    icons; mods of textures, files and BPS patches (MODDING.md); custom heroes, hero packs of glTF models in mods made with
+    the hero tool (`herotool/`, HERO_PACKS.md; Ripper Roo and Pinstripe from the Crash Bandicoot disc were removed for them,
+    2026-11-21); couch play for up to four, with a players screen; every key and button rebindable; saves in files;
+    skipping the logos and loading; the cheat menu; save states (a cheat: F1 and F2 in a level, never online, no achievements;
+    PORT.md, Save states); touch buttons on Android.
+  - Online play (PORT.md, Online play): every machine runs the whole game and only presses travel, a few steps late, over UDP with
+    no servers. The launcher's ONLINE hosts and joins; games on the same network show by themselves, on every adapter; a join code
+    when the router opens a port (UPnP, NAT-PMP); a virtual network's address on the host's screen. The machines compare the game's
+    fingerprint every second. Sound and video options are each machine's own, each connected player has a tag with a dot for their
+    connection, and the last game's presses are kept beside the saves. Hardened (2026-11-10): the packets fuzzed (`netfuzz`), and a
+    host's saves checked before a joiner's game has them (`card_check`). Played on one PC, between Windows and Linux, and between
+    Windows and Android's emulator; not yet between two networks, nor on a real phone.
+  - Checks: `playtest.mjs` (CLAUDE.md lists its suites), with `same` against a saved baseline for a change that shouldn't alter
+    anything, `identical` and `online` for online play, and `fuzz` for its packets. `build/port/asan` is the game built with ASan on
+    Windows, for `modes --asan`.
+
+## Next
+
+ROADMAP-B.md, Part 7, more for the PC port, in its order (2026-11-01, the user's list). Parts 1 to 6 are done:
+
+1. Done 2026-10-29: **the final test** (Part 4; 4.4 closed by decision).
+2. Done 2026-10-29: **the release** (Part 5; the repo is public, listed through `.recomp.json`).
+3. Done 2026-11-01, marked so by the user: **the PC port** (Part 6), native and 64-bit, for Windows and Linux, with its own copy of the game's C in
+   `port/game/`. 6.1 to 6.6 are done: it boots, plays every mode and has sound. Windows only at first, at the user's request; Linux
+   builds and plays since 2026-11-08, in a container (`tools/dl`, PORT.md, Linux), and Android since 2026-11-09; the Mac is off the roadmap (7.13). 6.7, finishing it, has saving, any resolution, analog sticks and rumble written, and the user has tried a real controller and it was fine (2026-11-01). What's left is a first
+   release. Whether it plays the same as retail is checked by the user playing it.
+   The Adventure test passes at 200% (2026-11-01, with a handicap; Open leads). The user calls play testing done. The first release, v0.1.0, is published (2026-11-01, on GitHub, with the user's OK), which finishes 6.7. The latest is v0.4.1 (2026-11-10: the Vulkan fix for Android phones; v0.4.0, 2026-11-09, was the first Android download, beside Windows's and Linux's). 6.8, fully native, is done (2026-11-01): plain maths, direct drawing and the port's own APIs. The user has tried sticks and rumble on a real controller since its pad rewrite, and they're fine (2026-11-03). Before a change that shouldn't alter the game, `playtest.mjs same [--all]` makes a baseline with `--save`, in `build/`, and afterwards shows in a minute that frames and sound haven't changed. `node port/package.mjs` builds a release's zip, and publishing another needs the user's OK.
+
+4. Part 7 (2026-11-03): 7.6, sharper icons and text, is done (ICONS: CRISP; the game's own lettering stays). 7.11, widescreen level by level, is done (2026-11-03): every level shown to the user and fixed or left at their word, and the eleven crystal maps they picked. 7.8, mods, is done (2026-11-03; PORT.md, Mods, and MODDING.md), approved by the user after playing with it. 7.12, extra heroes (the user's, 2026-11-03; done 2026-11-10): with the launcher's EXTRA HEROES on and the player's Crash Bandicoot (USA) disc in a `discs` folder (or the repo's `disc/`), Ripper Roo has a ninth card in the character select and plays Crate Crush as that game's Roo, converted on their machine; only that Roo, at the user's word (no Crash Bash Roo without the disc). He has a model of every kind the games' heroes have, all played and approved by the user, who called him done (2026-11-05; 7.12.1 and 7.12.3 ticked). Adding another hero is one line in `include/bash/herolist.h` and its file in `main/heroes/`, `roo.c` the template, by the checklist that opens docs/EXTRA_HEROES.md, with `playtest.mjs hero ID` to check it in every game (7.12.8). Now Pinstripe, at the user's word (2026-11-05, `main/heroes/pinstripe.c`): on foot made, played by the user, and the five things they found fixed (2026-11-06); then his other kinds of model, one game at a time, as Roo's were: the bear, pogo stick, car and tank approved by the user, and the last five (race cart, fish, mallet, dino, keg) made in one go at their word (2026-11-08), each riding or carrying Crash's own prop as Crash does (`follow_make`, EXTRA_HEROES.md); the user approved them from a demo of each (2026-11-08), so every kind of his is approved. 7.12.5, the win screens and the podium with the extra heroes, ticked by the user (2026-11-10), who took the bosses as heroes (7.12.4) and more heroes from other discs (7.12.7) off the roadmap: bonus content for now, and they may add more themselves. So 7.12 is done. **Next: 7.9 online play**, 7.15, phones that fold, is done (the Galaxy Z Fold7; added 2026-11-11 at the user's word): tried in the emulator's folding phone, the touch buttons sized and laid out for the inside screen and a stuck black screen recovered from (2026-11-11); its camera and crease, split screen and Flex mode aren't needed (the user's word, 2026-11-12), and in their place Android's video options have MOBILE FOLD, the picture in one part of the screen and the buttons in the other (2026-11-12, in the emulator); the user called it done (2026-11-13), a real one theirs to try; 7.12.6, Adventure with the extra heroes, is later if at all. 7.7, optional modern lighting, was taken off the roadmap by the user (2026-11-03).
+
+5. 7.13, Linux and the Mac (the user's, 2026-11-08, Linux first). Linux builds and plays in the container, `tools/dl` (PORT.md, Linux), and
+   `tools/dl node port/package.mjs` makes its release, published in v0.3.2 (2026-11-09), but not yet played on a real Linux desktop and
+   GPU. Done (2026-11-10): the Mac is off the roadmap, as the user has no Mac; its code stays (PORT.md, The Mac).
+
+6. 7.14, Android (the user's, 2026-11-09). It builds (`tools/da`) and plays in the emulator, filling a sideways phone with faint touch
+   buttons, either way round; every mode passes there (`playtest.mjs modes --android`), the disc picker works, and arm64's
+   function-pointer calls are checked (`port/android/check-fnptrs.sh`). Its release key is made (2026-11-09, at the user's word, kept
+   outside the repo: PORT.md, Android), and `package.mjs --android` makes the signed APK, published in v0.4.0. The first real phone,
+   the user's (2026-11-10), said it needed a graphics card with Vulkan: SDL's Vulkan device asks for features many phones lack, and
+   the renderer turns off what it doesn't use now (PORT.md, Android). With that, a test APK signed by the release key installed over
+   0.4.0 and works on the user's phone (2026-11-10, their word: "it worked good"), published in v0.4.1 (2026-11-10). Ticked by the user
+   (2026-11-10).
+
+7. 7.9, online play (the user's plan, 2026-11-10; PORT.md, Online play): one player hosts, the others join by a code, no servers, each
+   press used a few steps late, rollback later. Step 1, staying identical, is done (2026-11-10, `playtest.mjs identical [--all]`).
+   Step 2, online by address from the command line, is done too (2026-11-10: `--host PORT`, `--join ADDRESS:PORT` over UDP,
+   `platform/net.c`, `playtest.mjs online`), but for two real machines on a network, which is the user's to try.
+   Step 4, ONLINE in the launcher, is done too, before 3 at the user's word (2026-11-10: "ONLINE screens first").
+   Step 3, join codes, is written (2026-11-10, with the user's OK for miniupnpc and libnatpmp), and tested with a pretend
+   router. Since then, tidy-ups from the user's own play, as they give them (the session log): the players menu, the joiner's
+   lobby, virtual networks' addresses, each machine's own sound options, and tags that show who's connected. And
+   hardening, done (2026-11-10: PORT.md, Online play, Hardening). **Next: the user's own try**, a game between two real machines on different networks (theirs to arrange, 2026-11-10: "leave that with me"), which is what the
+   plan calls done. Released in 1.0.0 (2026-11-10, at the user's word: "lets cut a release lets go for 1.0.0").
+   What the review of the plan added is in PORT.md's Online play and the Open leads below.
+
+A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
+
+## Open leads
+
+- **Port, online: a player's 1.4.1 Adventure parted as Beach Ball began, three games running (2026-11-22, a joiner's log the user
+  passed on):** `the games differ` a second or two after BEACH BALL loads, every other level fine. Not reproduced (2026-11-24) with
+  two copies here online or by offline fingerprints, under the joiner's picture settings, 30/60/120 FPS, sound by the game's clock, a
+  3-step delay with lag and loss, every challenge, Bobby, a lost sector in each file only Beach Ball reads, or Linux against Windows.
+  Not covered: real players' presses in Beach Ball (the test player hands its hero to the computer), and what the host ran (unknown;
+  the joiner waited 438 s of a 12-minute game for it). Next: the reporter's `last-online-game.txt` (saves folder), replayed here
+  under each of those to see which changes the fingerprint; logs now name each machine's system and controllers (PORT.md, The log).
+
+- **Port, online play, left from step 4:** nobody has played through the launcher's ONLINE screens yet but the tests. A second game
+  hosted and joined after the first, in the same run, is in `online` now, and so is the host's code typed with a controller.
+  Not tried: hosting for real on a network (the tests'
+  games are this PC's alone, `--online-local`, so the broadcast that finds games, Windows' firewall question and
+  `net_lobby_address`'s pick of this machine's address haven't met a real network: a PC with Docker's or a VPN's adapters may
+  broadcast out of the wrong one); the launcher's ONLINE screens on Android. The game's data being in file-backed sections now makes the program about 4 MB bigger.
+- **Port, online play, not yet checked:** `identical` on Android (the emulator is x86; a real phone is ARM, where `audio.c`'s
+  `note_pitch` goes through `pow`, which sets when a voice ends); sound by the game's clock heard by a person (its queue held about
+  45 ms and was never empty in runs of up to 200 seconds here, by the line a test run prints as it ends); a Battle past its first
+  level (6000 steps of one, its rounds and their results, matched flat out, wide and in real time, by hand; `--all` loads each mode
+  once); two real machines.
+- **Port, online play, left from step 2:** not yet played between two real machines, nor with a real controller, nor by a person
+  at all (how it feels at each delay, and whether a joiner kept a step behind the host judders, are unknown: `net_behind` and the
+  delay's sum in `start_host` are the two things to tune). The delay is set once at the start and never changes. The host's
+  saves are checked on a joiner before the game has them (`card_check`; the hardening lead below). Every game's presses are kept beside the saves (`last-online-game.txt`), so a
+  game that stops for differing can be played again. Mods' files are off online till machines can compare what they have; hero
+  packs are compared by hash and played where everyone has them (2026-11-21, HERO_PACKS.md, Online). Android plays online: `online --android`, this PC hosting and the emulator joining, played the same game (2026-11-10), from the
+  command line; a real phone (arm64) hasn't played online yet.
+- **Port, hero packs (2026-11-21, HERO_PACKS.md):** phases 1 to 5 of the plan are done: packs in mods, made at load into every kind
+  of model, the hero tool (window and CLI, rigged or markers, 1365 triangles a hard limit), the launcher's CUSTOM HEROES and HERO
+  TOOL, online play (`online --heroes`), and Roo, Pinstripe and the disc reading removed. Phase 6 too: every hero is a template
+  (`"template"`, packtemplates.c's maps; the user's design: a template per game, its own moves overriding), the tool previews the
+  hero in every game (`--dump-hero`), and `--own GAME/MOVE=MOVE` overrides; on foot, the podium and the polar bear follow templates too
+  (a pack that says one); every template's polar bear is cut from its rider by colour and its holes filled, and every template's
+  prop has none of its hero left on it (2026-11-22, `prop_view.py`). Left: models of other shapes than Bobby through the tool;
+  the hero tool's window on Linux (built and its CLI run, 2026-11-21, not looked at). Fixes go in the loader or the tool, never one
+  hero's. The tool's output differs between Windows and Linux in a few float bits (each system's maths library), so a pack is
+  shared as its files, and the same files match online whoever made them.
+- **Port, online play, hardening (done 2026-11-10, PORT.md, Online play, Hardening):** what's left of it is what was chosen not to
+  do: no lobby password and no check on who joins, nothing encrypted or signed, and a machine in the game can still spoil it
+  (pausing everyone by "pulling out" its pad, ending it by disagreeing). The fuzzer only builds on Windows (`netfuzz`); the save
+  check (`card_check`) is only as good as the audit behind it, of every GameState field's uses, and is to be looked at again when
+  the game's reading of a slot changes. Found and left: `HealthPickupAmounts[3 - aiSkill[0]]` (`heroes.c`) reads before the table
+  when `aiSkill` is over 3, which genuine play allows (a warp room sets it from the byte past `modeSkill`, the music's volume in
+  the fifth); the PS1 read the bytes before it there, so the fix is the PS1's layout, as for the other reads past a table.
+  Looked at again and left at the user's word (2026-11-11, "Skip it": it's rare, small and can't crash). It needs a loaded save
+  from the fifth warp room and then a Battle or Tournament in the same run (their branches of `SetTweakAi` leave `aiSkill` alone),
+  and a computer player's health pickup. What the PS1 read there is the engine overlay's halfwords from 0x8009E0E8 to the table at
+  0x8009E224: `AngelSparkles`, `AngelUnused`, `ScriptFxOn`, `SmokePoofScript` with its table and init (PS1 addresses), the Polar
+  tilt, `WeatherFxDef` as the PS1's five words, and `HealthPickupSfx`. The same cause has `SetTweakAi`'s warp-room branch
+  (`flags & 0x100`) read `AiSkillTable[c]` past `DefaultAiSkills`, into a level no AI uses before the next level sets it again.
+- **Port, online play, the user's own network can't host (2026-11-10):** they're on a phone's mobile-internet hotspot, with no
+  router. `--check-router` here: the way out is 10.112.155.113 (the phone), nothing answers UPnP, no other UPnP device answers,
+  nothing answers NAT-PMP. A phone network also shares one address between its users, so no port opened anywhere on their side
+  would help. They can join a game hosted elsewhere, not host one, and no real-router test can run from this network. Their word
+  on it: "Other games like r.e.p.o let you join with codes etc and you dont need to mess around with settings". Those games send
+  everything through servers their makers run or rent; this plan chose none (the plan's own "not in this version": hosting from
+  behind shared addresses, which needs a relay server). Put to the user: a small relay of our own, which would also make codes
+  short and not the host's address, against staying as it is. **They chose to keep it serverless** (2026-11-10, "Keep it
+  serverless"), knowing it means a player on a hotspot or a shared address can join and not host: no relay, and no need to put it
+  to them again. So the router's side of hosting (`portmap.c`) can only be tried by someone with a home router hosting, with this
+  same build.
+- **Port, online play, virtual networks (2026-11-10, the user's "what about using something like hamachi"):** the way for them to
+  host, as it's that tool's servers in the middle, not ours. JOIN GAME now asks on every adapter (`everyone_on_each`: each
+  network's broadcast address; `GetAdaptersAddresses`, or `getifaddrs`), and a game hosted only on this PC's Hyper-V adapter
+  address was found, joined and played. The user has Hamachi on now (`--check-router` lists it, 25.17.9.118, 2026-11-10), and the
+  host's screen says a virtual network's address to join at (`net_lobby_network`). No game has been played over it: whether
+  Hamachi's adapter passes the broadcast that finds games, and Windows' firewall on its "public" network, are for the user's own
+  try. Only adapters known by name are offered (Hamachi, Radmin VPN, ZeroTier, Tailscale; 25. and 26. addresses).
+- **Port, online play, in the game (2026-11-10, `game/main/online.c`):** the players' tags sit over their icons, where the user's
+  chosen picture had them under the health bar: under is where each game puts its own bars and scores, at different heights. Shown
+  the built one in shots, they said to keep them above (2026-11-10, "Keep above"). They haven't seen it over a real game yet, so
+  how faint it is and its size are still theirs to judge. Orange is "the
+  game waited 100 ms for this machine in the last 3 seconds" (`SLOW_MS`, `SLOW_SHOWN_MS`): guesses, never met a real network. A
+  game with two icons for four players (teams) tags only the players who have an icon. Menus and warp rooms show the tags in a
+  row at the foot of the screen, which the user wasn't asked about. The credits' fade of the effects isn't heard online. The
+  sound options a machine uses online start at the game's own defaults, not at what its saves hold, and are kept in its settings
+  file from then on. None of it has run on Android.
+- **Port, online play, left from step 3:** no real router has been asked for a port: `portmap.c`'s UPnP and NAT-PMP paths compile
+  and link on Windows and Linux and have never run (the tests' router is a pretend one, `--online-pretend-router`, and asking the
+  user's own router is theirs to do, by hosting). So unknown: whether miniupnpc finds their router from a PC with Docker's and
+  WSL's adapters (it's asked on the default one), how long it takes, and whether the port closes again. The port's asked for two
+  hours and isn't asked for again, so a lobby or game past that may stop letting new players in. NAT-PMP's gateway is read from
+  `/proc/net/route` on Linux, which Android doesn't let an app read. A host whose port was opened by hand has no code to show,
+  as the game can't know its outside address without asking someone (a STUN server would say; none is asked). The host's screen
+  doesn't mention Windows' firewall question; the release's README does.
+
+- **Port, the Windows zip's one backslash:** Windows PowerShell 5.1's `Compress-Archive` (`package.mjs`) names `mods\README.txt` with a
+  backslash, against the zip format's forward slashes, in every Windows download since at least 0.3.2. Windows unpacks it right; Info-ZIP
+  warns. Windows' own `C:\Windows\System32\tar.exe -a -c -f X.zip` may be the fix (untried; 2026-11-10).
+- **Port, a black last pixel row:** at a window that isn't the picture's own shape (1920x1000 with widescreen on or off, 3840x2001 maximised), the bottom row of the picture is black right across, on every level; at 1333x1000 it isn't (2026-11-03). Most likely the 240 lines' scale to the window's height rounding one row short.
+- **Port, a test window maximised now and then:** a test run comes out 3840x2001 (maximised) instead of its `--window` size: once in four runs at once after the window-size change, and once alone, right after a build, at 1920x1000 (2026-11-03); the repeat of each didn't. Test runs take the default settings, and only `keep_on_screen` maximises, for a size that doesn't fit, which 1920x1000 does: so either it saw a smaller screen for a moment, or something outside the game maximised the window. A third time it happened in the middle of an `--adventure` run, between two shots in Crashball. A fourth on 2026-11-03, in a 1333x1000 Oxide fight reached through the menus: its shots from vblank 11500 on came out 2668x2001, sheared, and a rerun matched the other build on every shot.
+- **Port, the present queue:** at 60 and above with vsync on, `Present` takes the whole vblank, as its queue stays full, and the clock was 60 to 70 ms behind after loading, closing by about 1 ms a second. That could mean a few frames of input lag against 30. Not looked into, and nobody's complained.
+- **Port, raw byte offsets:** the snowball bug was a PS1 offset written through a `u8 *`, which lands somewhere else on 64 bits. A grep of `port/game` found no more writes of that exact shape, but `raw_offsets.py --src port/game` hasn't been run for them, as Docker wasn't running on 2026-11-02, and other shapes could hide some.
+- **Port, mods' PNGs:** mods can come from anyone, and SDL's docs say its PNG loader is for trusted files. `looks_fine` in `texpack.c` checks the header's dimensions, and `mods.c` the file's size, first, and the README warns, but a hardened decoder would be the real answer. Tried with 14 kinds of PNG by hand (palette, grey, 16-bit, interlaced, extra chunks) and GDI+'s, not yet with a pack made in a paint program.
+- **Port, mods, not yet tried (7.8):** what a test run can't do, as test runs neither load nor save settings and look in no mods folder but `--mods-dir`. The user's runs (2026-11-03) showed new mods coming on by themselves, the order and on or off saved (`mod=` lines) and loaded back at the next launch, and removed mods dropping out of the settings; an old `texture_pack=` line becoming that pack on, and OPEN MODS FOLDER opening Explorer, haven't been seen. Zips were made by Node, PowerShell's `Compress-Archive` and Windows' `tar` (libarchive), not by Explorer's menu, 7-Zip or a Mac. A replacement much bigger than its file may not fit where the game loads it: only the mode text files' limit is known and checked (`mode_text_room`). The demo mod is `port/mods/gift-boxes/` (TNT as presents, new art and patches made by `port/mods/gift_boxes.mjs` from the user's DAT), at the user's word in place of Blue Crates, which recoloured 39 of the game's own files and so couldn't be in git; it's installed as `Gift Boxes.zip` in `build/port/windows-clang/mods/`. Blue Crates and the demo pack went to the Recycle Bin. Their tools stay in `scratch/`: `crate_sets.mjs` (sets with the crates, by pixels), `mdl_runs.mjs` (a model's faces by texture and colour, placed objects too), `tnt_hashes.mjs` (the names a texture's PNG needs, worked out from the archive), `grey_top.mjs` (every model face on one image, with its tint).
+- **Port, two crashes from before mods:** a test run with `--no-window` crashes once a mode draws (`--mode 1 --no-window`: reading 0x28), and `--mode 43` crashes with a window too. The build from before the mods work does both the same, so neither is new. `playtest.mjs image` passes, as its runs stop at the first frame.
+- **Port, `--level-flags 80` on a boss:** `--mode 31 --level-flags 80` crashes with or without a pack. The flag forces a crystal map a boss level doesn't have; a real game can't ask for that, so it's left alone.
+- **Port, one `same --all` difference:** `pause` differed at vblank 1300 once (2026-11-01, antialias off, right after the shader's `centroid` went in), and three full runs straight after it matched. Not explained. If it comes back, it's a timing leak in that run, as nothing else about it changed.
+- **Port, the packs play test:** 6 of 7 once on 2026-11-01, straight after `same --all`, then 7 of 7 on the same build. Which check failed wasn't seen. 7 of 7 again on 2026-11-03, with packs now mods.
+- **Port, widescreen's level edges (see `main/widescenery.c` for the levels with extra scenery; crystal maps have none yet):** some levels were never modelled past what the 4:3 camera showed: black corners in Pogo Painter, Pogo-a-Gogo and Pogo Padlock, a white patch at the top of Sky Balls, magenta at the edge of mode 19, a white block beside Tilt Panic's crystal arena, cut edges in Beach Ball. Harmless, but they show. The list to work through is ROADMAP-B's 7.11. Seen only in still frames from one moment of each mode's start, not played through.
+- **Port, the first-run dialog (7.1):** `disc_first_run` has been seen to start, but its buttons and file dialog need a person to click through, and that hasn't happened. `playtest.mjs image` covers everything after them.
+- **Port, the Adventure test (`playtest.mjs adventure`):** passes at 200% with no cheat flags, about 28 million vblanks: every award, all four bosses, the ending, a save and a new run that loads it. But the test's player isn't that good, so of the 140 challenges 70 were won at full strength, 44 against weakened computer heroes (after 6 tries, a little weaker each try) and 26 against ones standing still (after 24 tries). So a win there doesn't show that challenge can be beaten at full strength. Standing still: all of Dragon Drop, 3 of Mallet Mash, 6 of Bash, 6 of Pogo, 3 of Dash, 2 of Fox, 1 of Keg Kaboom. The bosses have no handicap. Real players are in `port/tests`: `ring_play`, `pogoplayer.c`, `bashplayer.c`, `play_nox`. Better ones for Dragon Drop, Mallet Mash and Dash would cut that most. `playtest.mjs challenges LEVEL.CHOICE` tries one in about a minute.
+- **Port, the boss player needs NO HARM HERO:** with no cheats only the Bearminator wins in the time `playtest.mjs bosses` allows; Papu, Fox and Oxide (15 falls, in his asteroid phase) don't. It's the player's dodging, so
+  `bosses` keeps `--cheats 1`. The user would rather have all cheats off.
+
+- **Port, not yet checked by hand or unwritten:** Adventure after a game's first win (back to the hub from a game is untested), level unlocks and
+  Mono. 2D prims have no owners, so they step at 30 fps at higher rates. Scrolling past 10 rows in the launcher
+  and fullscreen haven't been seen to work.
+- **Port, reads off the end of a table, harmless so far (ASan):** Tank's map at negative cells at the arena's edges, `PolarShadowFrames`
+  past a table's end (retail reads the next table; here there can be padding), `AiSkillTable` from a hub mode's byte. A table read across labels
+  should be one array, as Fox's and Bonk's now are. These are why `playtest.mjs modes --asan` fails on modes 6, 8, 9, 18, 19, 20 and 37 for now.
+- **Port, a face partly behind the camera:** one corner gets a depth of 1 and a position that means nothing, as it isn't clipped at the near plane. Faces wholly
+  behind are dropped (`mesh_submit_*`), and these haven't been seen to flash, but real near clipping would need the camera-space positions (`ViewPoint.view`).
+- **Port, seen once:** a run with no presses showed the launcher well after PLAY; three more didn't, and the likely cause is real keys reaching a
+  test window.
+- **Port's saves, tidying:** the save screens still test `CardStatus` for a card that's missing, unformatted or being checked, which can't happen now; those branches
+  and their texts can go.
+- **Port's sound:** `FX_LEVEL` (25% under the original's sums), `MIX_LEVEL` and the limiter are by ear, and the user never compared it with
+  the original in RetroArch. Vibrato (a tone's `vibW`, `vibT`) and portamento aren't played.
+
+- **The GCC 12 PS1 build (dropped; for reference only).** Every game file compiles with mipsel GCC 12
+  (`-march=r3000 -msoft-float -mno-abicalls -fno-pic -G0 -O2 -fno-builtin -ffreestanding
+  -fno-strict-aliasing -fno-common -fno-toplevel-reorder -fno-zero-initialized-in-bss -std=gnu89
+  -DNON_MATCHING`). The linker is `scratch/modern/modern.py`, a `shift_all.Build` subclass. It
+  needs `provide()` to drop a line when an override is `None`; that change isn't committed. The
+  linker flows each binary from the one before it and keeps the PsyQ .bss block at retail's
+  offsets, because its gaps hold libsnd's `_svm_*` variables. The full build boots to a black
+  screen. Even with every unit on the matching objects it doesn't boot: Sony's `ssinit.o`
+  `.bss` lays out its variables differently from retail. For example, `VBLANK_MINUS` is at
+  `0x80077330`, not `0x80077334`, and `_snd_ev_flag` is at `0x80077340`, not `0x80076b30`. So in
+  retail those variables were commons that psylink placed, and the object's own order is wrong.
+  Next, if it's picked up again: place libsnd's .bss names by retail's list (as the matching link
+  does), then bisect main, engine and slot with `scratch/boottest.ps1`. The PC port (ROADMAP-B
+  6.1) meets the same C with a modern compiler.
+- **`draw_verts` needs its register pins** (proved 2026-10-26; kept as a recorded exception to
+  only-C, CONVENTIONS.md).
+  - The target is a leaf that saves only s2-s4 (frame 24: two locals at 0/4, then s2, s3, s4).
+    It keeps `xy`, `z` and `flags` in `$20`/`$19`/`$18`, and never uses `$15` or `$25`.
+  - mips.h has no `REG_ALLOC_ORDER`, so global.c's `find_reg` takes the lowest free register.
+    A pseudo reaches `$20` while `$16`/`$17` are free only through a hard-register preference,
+    which needs `$20` in the RTL. In C, only `register ... asm("$20")` puts it there.
+  - Anything that took `$16`/`$17` away (a pseudo, a clobber) would make them live and saved,
+    which the target doesn't do. Without the pins it builds with t-registers and no frame
+    (structure 171/173).
+  - The original was almost certainly written with these register variables (Sony-style GTE
+    code).
+- **The steering matches** (`InitialiseCHASE`, `RaceHeroesBump`, `PlotTransmuterBeam`) are
+  kept as steering (ROADMAP-A, Names and loose ends). Their rows in MATCHING.md hold the
+  analysis.
+- **`shell_setup`'s fields** (each overlay's world record's second pointer) aren't decoded. It
+  holds the VRAM areas and pool sizes, and may be the same layout as `EngineCfg`.
+- **Whether `modchip` and `modchip_msg` are one file** is open. They share a compiler and flags.
+- **Prototype debug types.** The fragment's bodiless structs that the code shows are typed
+  (2026-10-29). Two stay word arrays: `script_key_anim.quat`/`quat_interp` (a quaternion and its
+  slerp table, whose shape is an array) and Polar's `ang[2]` (struct ._23, which nothing reads).
+
+## Gotchas
+
+- **The European disc in RetroArch needs a .cue and its .sbi** (2026-11-28): loaded from the .bin alone, PCSX ReARMed doesn't use
+  the redump .sbi beside it, LibCrypt decodes with the wrong key and any adventure jumps to 0x6766BD35. `protos/PAL_retail/` has the
+  .cue and .sbi (ignored). RetroArch's network RetroPad doesn't reach that game either: someone at the pad has to drive it.
+- **The Linux container's clang has no sanitizer runtimes** (2026-11-10): clang 14 in `tools/dl` links nothing with
+  `-fsanitize=address`, so the `linux-asan` preset doesn't build there, and there's no libFuzzer. GCC's ASan works in it. The
+  Windows toolchain's clang 22 has ASan, UBSan and libFuzzer (`build/port/asan`, and `netfuzz`, which links libFuzzer by hand as
+  the driver refuses `-fsanitize=fuzzer` for Windows); its sanitizer DLL is beside the compiler, which has to be on the PATH.
+
+**Port test runs**
+- **`const` in `port/game` is read-only memory (2026-11-19).** The PS1 could write its rodata and the game did (`CardSaveTitleFormat`,
+  `PanelDigits123`); on PC that's an access violation, in a path the suites hadn't reached (two players in teams). Anything new that
+  writes through a cast pointer: check its target isn't `const` (`-Wcast-qual` lists the casts; PORT.md, What the first attempt taught).
+- **Pretend controllers (`--pretend-pads`, 2026-11-10).** SDL drops a controller's presses while the window hasn't the focus, and a
+  test run's never has: `host_pretend_pads` sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` (real play keeps SDL's default). A
+  virtual gamepad's triggers rest at the axis's middle, which reads as half pulled (L2 and R2 held): they're set to its bottom. And
+  `tools/dl xvfb-run ...` run straight can wait for ever on its screen (node never started): run it through `sh -c`.
+- **The emulator isn't a phone.** Its Vulkan is the PC's GPU, with every feature, so it passed what the first real phone failed: SDL's
+  Vulkan device by default needs depth clamping, clip distances, indirect draws' first instance and anisotropic filtering, which many
+  phones haven't got (`make_device` in gfx.c turns off what the renderer doesn't use; `--depth-clip` draws as a phone without depth
+  clamping does). And the `crashbash` target builds with `-w`, so Linux's Clang 14 takes a call to an undeclared function as one
+  returning an int (a pointer cut short) without a word, where the NDK's newer Clang refuses it: build Android too after a change to
+  `platform/`.
+- **Android (PORT.md, Android).** In Git Bash, `MSYS_NO_PATHCONV=1` before any adb call with an Android path, or `/sdcard/...` becomes
+  `C:/Program Files/Git/sdcard/...` and a push lands nowhere. PowerShell's `>` mangles binary output: take `adb exec-out screencap -p`
+  in Git Bash. Google's command-line tools now hand `sdkmanager` over to a new "Android CLI" that collects usage data unless given
+  `--no-metrics`, and it skipped the system image: the emulator's image came by direct download from dl.google.com (its SHA-1 checked
+  against the repository XML). The emulator itself takes `-no-metrics`. The app can't list a folder adb made in its storage (the
+  game makes `discs/` and `mods/` itself; copy files into those, don't `mkdir` them by adb), nor write in one: the play tests'
+  Android shots went in an adb-made `out/` and none ever came back, unnoticed as no Android test looked at them, until 2026-11-10
+  (they're `out-NAME` files in the app's folder now). The emulator hung once an hour into a
+  headless session (adb showed it offline): its process is `qemu-system-x86_64-headless` with `netsimd`, not `emulator`, and after
+  stopping them the AVD's `*.lock` files have to go before it starts again; `playtest.mjs` gives each adb call a time limit since. GitHub's release downloads gave 504s for a minute once: the
+  Dockerfile's curl retries. Phones are arm64, where a function returning u8 or u16 needn't clear the rest of its register: the
+  game's C turns off Clang's incompatible-function-pointer warnings, so such calls through a mismatched pointer may hide (NDK r30 found
+  one, `HubGatewayKind`); the emulator is x86_64 and can't show them.
+- **Linux runs in the container (`tools/dl`, PORT.md, Linux).** The image is tagged by its Dockerfile's hash, so any change to that
+  rebuilds it (about 4 minutes, SDL3 too). Play tests need a 24-bit virtual screen: `xvfb-run -a -s "-screen 0 1920x1080x24"`. The
+  container sees the repo through Windows' file sharing, which ignores case and can't hard-link, so try anything case-sensitive in its
+  own `/tmp`. SDL turns SIGTERM into a quit event that a program waiting in a message box never reads: `timeout -s KILL`, not
+  `timeout`. A release built on a newer glibc needs that newer glibc to run: check `package.mjs`'s "needs glibc" line. The play
+  tests load most games once, so they can't see a game going wrong on its second load: for a change to how the systems differ, play
+  `--adventure --turbo --draw-every 120 --skip-intro --skip-loading --saves DIR --frames 1500000` on both and diff the logs (the same
+  but for `%p`'s null, `0000000000000000` on Windows and `(nil)` on Linux). Clang's ASan on ELF leaves globals in a section named as
+  a C identifier unchecked, which the overlays' `ovl_` sections are: reads past an overlay's variables are for the Windows ASan build.
+- **The PS1 reads on past one variable into the next; the port's linker doesn't keep them together.** Where the game indexes a
+  table past its end, takes a scalar's address as a list, or runs a script past its last word, the PS1 got the bytes laid next to it
+  and the port gets anything (the port's copy also dropped some of those words as unused). `node port/tests/playtest.mjs modes --asan
+  --vblanks 6000` finds them (ASan puts a guard after every global; 900 vblanks is too short to reach some, as Mallet Mash's stage
+  change): each report says which global it ran past. The fix is the PS1's layout for those variables (one array or struct in its
+  order, `configs/USA/sym.*.txt` for its addresses), the value the PS1 read there, or the same result without the read. 2026-11-08
+  fixed the podium (two), Bonk, Papu (two), Tank, Polar (two), Ballistix, Toxic Dash, the AI skill, 13 winner rankings and the pause
+  menu's frame; `menu`, `bosses` and `hero ID` take `--exe build/port/asan/crashbash.exe` too (with ASAN_OPTIONS=halt_on_error=0 set,
+  grep their logs for "ERROR: AddressSanitizer": only `modes` checks for it).
+- **A `same` baseline goes stale with the machine:** twice (2026-11-02, 2026-11-05) every picture differed on the last commit's own build, with the sound the same. Before trusting a fail, save a baseline from the last commit's build (`git stash push -- port/game`, build, `same --save`, pop, build, compare). And once a run's window came out 1345x1009, not its tile's 320x240, so its pictures "differed": check the shots' sizes, and run it again. Once, too, the node process sat idle after its runs had all finished: stop it, and score the files against `baseline.json` (scratch/same_score.mjs).
+- **A game starts its heroes more than once** (`extra_heroes_start` runs two or three times, first with the on-foot table): read a player's last `extra heroes:` line for what the game draws it as.
+- **A crash in `dbase_setup_blocks` as a level loads** is the loader's small nodes running out (one for each animation of each model loaded; the PS1 had 64). An extra hero's models keep all their animations: Pinstripe's on foot and on his bear in Manic Panic did it. The port has `SMALL_NODES` (512) now; a crash there again means something else.
+- **Every `same` picture differs at once** (sound the same): the test windows are sized from the screen's usable area (`place_tile`), so a change of the screen's scaling or resolution changes them all. Check the committed build differs the same way, re-save from it, then compare the change.
+- **Crash's polar bear has holes** where his body covered it (its back, its left side from neck to rump): any part of a game's own model taken out from under its hero does. `hm_fill_make` (heromake.h) closes the bear's, and any template's polar bear (`bear_cut`); models draw with real depth (prims.c `draw_depth`), so a fill just inside the model stays hidden where its own faces are. An extra hero in a base whose script loops part of a move (Cortex's polar push, his jetpack) replays that part of the hero's own frames: a `"@SEQ"` stand-in plays the hero's move once.
+- **An extra hero isn't always in its own base's place:** a `--mode` run's player 1 has Crash's (so a launch with `--extra-hero 0 ID` plays it as Crash), and in a game it has another's when someone has its own. Each hero's moves are its own scripts (`HeroSeqTables`): Crash's jump, fall and landing are other parts of his JUMP than Cortex's, he lands after a throw, and his spin is a still mesh. A stand-in by the base's frames plays its parts out of order there (Pinstripe jumped after every throw and had no gun in his attack); a sequence stand-in (`"@LAND"`, EXTRA_HEROES.md, 2) doesn't. To see what a base plays, a print in `extra_hero_frame` of `GameFrameCount`, `Heroes[i].hero_aseq` and the entity in and out, for one player, is enough.
+- **A rider's lean smoothed in the bear's frame comes loose from its gallop:** Crash leans against every pitch of his bear's run to stay upright, so his lean measured against the bear swings each frame, and smoothing that blurs it out of step and leaves a tall rider rocking with the bear. Smooth where his spine points as the world sees it, then turn it into the bear's frame each frame (`ride_steps`).
+- **A frame's index list holds a vertex << 2 in 16 bits,** so one animation's vertices over all its frames can't pass 16,384 (Roo's JUMP was 28 x 592 = 16,576: on its last frame the tornado's vertices wrapped round onto others). `made_write` writes such an animation as keyframes with the frames between blended, as the game's own models are.
+- **A sub with its own order layer (flags 0x02000000, `otz`) is drawn by the game's order; every other model by real depth** (prims.c, `draw_object`). Where one of each meet, as Ballistix's near car and its hero's handles do, their triangles swap as they move: see that as z-fighting.
+- **A made animation can't be longer than 128 frames:** the games name a frame 0x4000 | animation << 7 | frame, so frame 128 is the next animation's frame 0, and one past the last animation draws nothing (the hero vanishes). `made_write` refuses longer ones (`MADE_MAX_FRAMES`); four frames to each of a base's 80 is 320.
+- **`made_write` asks a made model's frame function only for its keyframes** (every `step` frames, and the last); the frames between are blended. So anything worked out per frame (a swing) only needs its keyframes, and a frame function can't add motion between them.
+- **Polar Push gives each hero its model by name** in 108 places (`SetPolarHeroIdle`, `SetPolarHeroWinner`, ...), never from `HeroHooks.HeroModels`; an extra hero is drawn in its own where the game sets its base's (`extra_hero_dbase`, from `prims.c`). Its last arena (mode 0x15) loads two tables: the heroes on foot in `HeroModels`, on bears in `HeroHooks.flag`.
+- **Hero sound blocks are 50 apart but the games use 26:** the 50th id of Koala Kong's, 0x190, is a menu's. The medieval chicken arena's own sounds are ids 1 to 0x11, inside Crash's block.
+- **`GameFrameCount` in the launcher steps by 2, and is odd:** something else counts it too, so `GameFrameCount % 30 == 0` never comes. The Mods page counts its own updates.
+- **A crystal challenge's test run waits on its rules:** with `--level-flags 80` the rules box covers the screen until a press: `--press 300 4000 --press 360 4000` starts it.
+- **`WIDE_HIDE` takes 32 pieces at most** (`MAX_TRIED_HIDDEN`); past that the rest are left shown, so hide a big level's pieces in groups. To find what draws a pixel, `scratch/dbg_tri2.mjs` (`TRI_PROBE="x,y,r"`) names the owner of the triangles under it: Pogo Painter's crystal sky and Oxide's haze weren't the pieces they looked to be.
+- **A `--mode` run is the game's demo:** it has a pause bit set (0x2000000, from `StartWinSequence` at the level's start, all through it), so code that stops while `GAME->pause` isn't 0 never runs there, and start doesn't open the pause menu. Check those in a game reached through the menus, by `--press` as `route_to_boss` in `port/tests/playtest.mjs` does. Polar Push's tilt (`PolarUpdateScene`, Tilt Panic and the Bearminator) skips that one bit since 2026-11-06, as the user twice took its level ground in a launch to show them for the tilt broken (the game's own demos are only modes 0xA and 0xE, `TitlesDemoModes`). Showing the user a game with `--mode` runs the computer for all four.
+- **A made animation that a base's script jumps through needs its frames, not its time:** a "@" stand-in goes by the ticks since its sequence started, so a script that skips (Polar Push's fall, started at the drop on a hard hit) shows the wrong part. Map it by frame (`Splits` in extraheroes.c).
+
+**Tooling**
+- **Data as C: a label inside another object is a field.** The asm gave every
+  label its own symbol; in C a label data2c merges into the object before it
+  (or that the object's type covers) is undefined at link time. Rewrite its uses
+  as the field (`FadeAmount` was `RenderState.modelDp`, `LevelContourHook`
+  `LevelSpecs.GetContour`). A field store can change the code where the label
+  didn't: `func_8002B760` had to store through a pointer like its twin. The
+  splice script reads the build's `.i` files to see what a file already
+  declares: build from clean sources first, or a failed try's extern lines
+  count as declarations.
+- **cc1 variants live in `build/cc1/`, so `make clean` deletes them**
+  (rebuild with `tools/cc1/build.sh`; its downloads stay in `ext/cc1/`). In
+  Git Bash, `[ -x FILE ]` is false for a Linux ELF such as cc1 (MSYS counts
+  only `.exe` files and `#!` scripts): test it with `-f`.
+- **Variant scripts for `try --file`: edit the one function, not the file.**
+  A plain replace over the whole `.c` also hits other functions' `HeroInfo
+  *h;` or `goto next;`, and the variant then fails to build. Cut the
+  function's text out first (from `void NAME(` to the next `\n}\n`), edit
+  that, and put it back. And `tools/dk
+  python3 - <<EOF ... </dev/null` never runs the script: the later
+  `</dev/null` replaces the heredoc. Write the script to a file.
+- **`BUILD FAILED` with `tee: build/...c.i: Permission denied`** after
+  back-to-back `try` runs is a Windows file lock on the build output, not
+  the C: run it again.
+- **`try`'s `structure n/total` counts differing instructions** (lower is
+  better), and a shift in alignment swings it by hundreds; for a big
+  function compare `regions` blocks instead. Look the symptom up in the
+  Diff patterns table before digging into a pass: `func_8007F314`'s
+  base-before-index order was already a row (`T *base = Array; p =
+  &base[i];`).
+- **`try` adds one to the function's `tries` in `.decomp/state.json`
+  each run**, so a script that runs it over many variants should restore
+  that file afterwards (`git checkout .decomp/state.json`).
+- **Typing a byte-array global as a struct can move its loads.** Its reads
+  become in-struct MEMs, and gcc 2.8's alias rule lets a scalar read at a
+  fixed address pass a store through a struct pointer but not an in-struct
+  one: `D_8009F644.amount` stayed below `gs->otzAdd = 0x200` in pause.c's
+  `func_80082590`, where retail hoists it, so that read is
+  `*(s32 *)&D_8009F644`. Build and check after retyping a global, and look
+  for that pattern where one function stops matching.
+- **An overlay that names a symbol its code reaches only at an offset**
+  (`D_8009F658.next_process` for splat's `D_8009F65C`) doesn't link: splat's
+  `<ovl>_undefined_syms_auto.txt` lists only the labels the code touches.
+  Add a `PROVIDE` to `configs/USA/undefined_syms_manual.txt`.
+- **A split whose rodata starts with an asm item needs 4-aligned objects.**
+  An `INCLUDE_RODATA` item's `.align 2` doesn't survive the linker
+  script's `SUBALIGN(2)`, so after a file whose rodata ends at 2 mod 4 the
+  next one lands 2 bytes early (the whole exe shifts). psylink 4-aligned
+  objects: the main segment now links with `SUBALIGN(4)` (`subalign: 4` in
+  main.yaml); the overlays still use 2 (bash 1), so check a split there.
+- **Splitting C: K&R definitions and temporary macros.** `split_unit.py`
+  takes the moved functions from `decomp.py`'s definition finder (a K&R
+  definition, whose parameter lines have `;`, was missed once and its stale
+  `.s` sent it back to the old unit in the index, which then dropped it),
+  and copies a file-scope `#define` only if no `#undef` follows it (a
+  temporary macro copied into the new file broke every local of that name).
+- **Splitting a unit: its header's inline helpers go with their users.** A
+  `static inline` helper in the old unit's header that calls a function now
+  declared in the new unit's header sees no prototype (the headers are
+  included in unit order) and gets "conflicting types"; reordering the
+  includes just moves the problem when the new header needs the old one's
+  types. Move each helper to the header of the file that uses it, and point
+  other headers' direct `#include "bash/<old>.h"` at both new headers.
+  `split_unit.py` moves the ones only the new unit uses (with the comment
+  above, signatures over several lines too); a prototype's comment moves
+  only if it starts its own line (a trailing one belongs to the line
+  above).
+- **Renaming a unit of matched C leaves the index on the old name.**
+  `decomp.py index` moves a function to a segment only through its `.s`, and
+  splat writes none for matched C, so after renaming a unit's `.c`, header and
+  yaml paths, set the `.c` aside for one `make split` (splat then writes every
+  function's `.s` into the new folder and a stub `.c`), put the real `.c`
+  back, and `index`. Delete the old asm folder only after that: its stale
+  `.s` files, under a segment no yaml has any more, become bogus bare-address
+  entries if `index` sees them.
+- **A new name an original header declares must take its types.** When a
+  function gets a name the recovered headers (`polar.h`, `tank.h`, ...)
+  already declare, `decomp.py rename` keeps only that declaration, and a
+  definition with other types fails as "conflicting types" (rolled back).
+  Give the definition the header's types first (`TestBeamChance(u32
+  player)`). `proto_apply.py` lists such names before `--apply`.
+- **Renaming a function breaks a `D_` alias of its address.** An overlay's
+  generated symbol lists (`linkers/<ovl>_undefined_*_auto.txt`) name an
+  outside address after the symbol files only, so source that took a
+  function's address as data (`= D_8001C378;`, `extern u8 D_8001C378[]`)
+  stops linking once the function is named, and `decomp.py rename` rolls
+  back. Write the function's name there in the same change (it can't link
+  as `func_<addr>` before the rename either). `proto_apply.py` lists such
+  uses and refuses `--apply` until they're fixed.
+- **A park can gain a matched twin later, and nothing revisits it.** When a
+  function matches, the gate's propagate step tries its C on the identical
+  copies; one that fails is marked `copy_failed` (and `copy_failed_stage`)
+  in `.decomp/state.json`, and differing prototypes (`VECTOR *` against
+  `s32 *`) are enough to fail it. `func_800BFEE0` and `func_800B7190` stayed
+  unmatched for one to two days after their dino twins matched. `decomp.py similar
+  NAME` shows a twin as similarity 1.00: port its C by hand with the local
+  types.
+- **A matched function's `.s` exists only from before it was matched.**
+  splat writes `asm/nonmatchings/**/NAME.s` only for functions the C file
+  lacks. Until 2026-10-22 `rename` deleted the old file, losing the target
+  asm (`regions`, `vars`, `similar`) and the rodata ownership behind the
+  dashboard's data % (1.38% -> 1.27% over that day's renames). `rename` now
+  moves the file. To re-create missing ones, split a copy of the overlay's
+  yaml with `asm_path: build/asmall`, `disassemble_all: True` and the
+  linker/undefined-syms paths moved under `build/asmall`, then copy the
+  missing NAME.s files from `build/asmall/matchings/` (byte-identical to the
+  originals); 300+ were restored this way.
+- **The pre-commit hook refuses files over 2 MB** (a catch-all for game
+  data) except docs/progress.json, whose history grows by a line per commit
+  (exempt since 2026-10-21; it once blocked 5 swarm matches). A match the
+  gate refuses at commit stays in the swarm's results/:
+  `run --resume RUNID --only ...` gates it again.
+- **`done --commit` in a git worktree (`.claude/worktrees/...`) fails at
+  `git add`** ("not a git repository: /work/C:/..."): the worktree's `.git`
+  file names a Windows path the container can't see. A worktree also lacks
+  `asm/`, `linkers/`, `ext/` and `disc/`: copy them from the main checkout
+  first. Re-run the gate with the main `.git` mounted (one line, from the
+  worktree): `DK_DOCKER_ARGS="-v <main>\.git:/maingit -e
+  GIT_DIR=/maingit/worktrees/<name> -e GIT_WORK_TREE=/work -e
+  GIT_CONFIG_COUNT=2 -e GIT_CONFIG_KEY_0=core.hooksPath -e
+  GIT_CONFIG_VALUE_0=/work/tools/hooks -e GIT_CONFIG_KEY_1=safe.directory -e
+  GIT_CONFIG_VALUE_1=*" tools/dk python3 tools/scripts/decomp.py done ...`.
+  If the failed run already matched and propagated copies, `git checkout`
+  everything but your own edits first: the scope check refuses the copies.
+  Propagation also skips a copy whose header still declares a stale
+  prototype (`void f();` against `NAS *`): fix it and `done` that copy alone.
+- **`permute --lines A-B` widens to whole statements.** A range starting
+  on `if (...) {` takes the whole if/else chain (`func_800B5710` 317-324
+  became 277-458). Start inside the block. A `decomp.py permute` stopped
+  early records no PERMUTE-STATS line, and a `stop` of `swarm.mjs
+  permute` saves nothing: copy `output-*/diff.txt` first.
+- **`tools/dk python3 - <<'EOF' </dev/null` runs nothing:** the `</dev/null`
+  replaces the heredoc as stdin, and Python exits quietly on an empty
+  script. Write the script to a file in `scratch/` and run that.
+- **`open(p, "w").write(f(open(p).read()))` empties the file:** the
+  `open(p, "w")` truncates before the argument is read. Read into a
+  variable first, then write (it wiped `tank.c` once; `git checkout`
+  restored it).
+- **Write files that hold backslash escapes with the Write tool**, not a
+  heredoc through the Bash tool: twice on 2026-10-25 a doubled backslash
+  came out single, which broke a generated patch's `\n` strings and joined a
+  macro's continuation lines.
+- **After a resplit or rename, run `decomp.py index`.** Since 2026-10-19 it
+  checks every entry against the symbol files and `src/`: a renamed
+  function gets its symbol's name (before, 51 entries kept their old
+  `func_` names and no `src`), and an entry no symbol, `INCLUDE_ASM` or C
+  definition names any more (a function a resplit merged away) is dropped
+  from `functions.json` and `state.json`. `decomp.py rename` also failed its build check
+  on 2026-10-19 with the error hidden ("BUILD FAILED") when the same rename
+  by hand built and matched; rename by hand (symbol file, sed, `make split`,
+  `make check`) if it does.
+- **A switch whose cases each return is cut into functions.** In a leaf
+  function without a frame, every case's `return`/`break` becomes its own
+  `jr $ra`, and splat starts a new function at each jump-table target after
+  one (`func_800B5588`, 2026-10-19). Sign: a `jtbl_` whose words name
+  functions instead of `.L` labels. Fix: give the function its full extent
+  in the overlay's symbol file (`func_X = 0x...; // type:func size:0x...`,
+  up to the next real function), resplit, then `index` (above).
+- **A new prototype can break callers in other files.** The gate adds the
+  matched function's prototype to the owned header; an already matched
+  caller elsewhere that calls it with other arguments then fails to compile
+  (`func_80085890`: two `func_80085890()` calls in race/dino). Fix the
+  calls (`grep -rn NAME src`), not the prototype; the full build proves the
+  callers' bytes. The gate's message shows cc1's error since 2026-10-16.
+- **Don't use `swarm.mjs run --dry-run` to preview a queue.** It records its
+  fake parks in the swarm dir's `history.json`, which counts them as attempts
+  and moves functions to big mode. If you ran one, delete the entries whose
+  only notes say `dry run`.
+- **`dashboard.html` holds the data placeholder once.** `progress` puts the
+  data in place of every `/*DATA*/null` in the template (Python's
+  `str.replace`): one in a comment doubled the page. Name it some other way.
+- **A swarm match the gate refused on a compile error is usually still good.**
+  The swarm runs `decomp.py reconcile` on a declaration clash first
+  (2026-10-19), then a gate-fix worker with cc1's error lines; what still
+  fails is left for a hand fix. Its C matched against an older tip, and other matches in the run changed the
+  same header (a second typedef of one struct, a prototype with other
+  parameters). Apply `results/<key>/*gatefix*/patch.diff` (or the big1 one) with
+  `git apply --3way`, keep both sides of a header conflict, merge duplicate
+  structs into the existing one, and call a function whose callers pass other
+  arguments than its definition takes through a cast (MATCHING.md). Run
+  `git update-index --refresh` first if `apply` says "does not match index".
+- **Smoke-test swarm changes end to end** before a real run: a scripted
+  `--worker-cmd` run against a local bare remote (`--remote <bare clone>
+  --branch smoke --only KEY`) catches what the unit tests can't (clone setup,
+  the queue's Python, patches through `git`); see the 2026-10-16 entries.
+- **Claude Code allow rules for paths are `Edit(...)`.** They cover Write
+  too; a `Write(path)` rule is ignored, so in `dontAsk` mode the write is
+  refused. Check a permission change with a one-turn haiku session in a
+  worker clone before a run.
+- **Stale asm and `decomp.py index`.** splat rewrites `asm/nonmatchings/` only
+  for functions still under `INCLUDE_ASM`; a matched function's `.s` is the
+  one from when it was asm. `index` reads every `.s` there, so after a split
+  the old unit's copies overwrite the new segment, and stale files carry old
+  sizes (`func_80027408.s` is 404 bytes, `functions.json` says 244). After a
+  split, move the old unit's folder aside, `make split`, copy the matched
+  functions' `.s` into their new folders and update `functions.json`'s seg,
+  src and asm for the moved functions (as the engine split did) rather than
+  running `index` over everything.
+- **Rodata migrated into a function.** When a matched function's .s held
+  `.rodata` (splat migrated it there), the full build loses that symbol. Add
+  `D_xxx = 0x...; // force_not_migration:True` to `sym.main.txt`, put
+  `INCLUDE_RODATA(...)` where the function was, `extern char D_xxx[];`, and
+  `make split` (`func_800235BC`). Don't run `splat split --disassemble-all`:
+  it writes `asm/matchings/`, which the build assembles and fails on.
+- **`make clean` (and `make verify`) delete all of `build/`** (since
+  2026-10-16). Keep drafts and notes in `scratch/` (ignored); the game data
+  dump is `assets/` (your edits: `dat.py extract` won't overwrite it without
+  `--force`); splat's binary segments are in `asm/bin/` (`asset_path`).
+  `disc/files/` must be complete for `make disc` (rerun `decomp.py extract`).
+- **The build tracks its pipeline:** C objects depend on `dmpsx.py`,
+  `aspsx_fill.py`, `project.mk` and the Makefile, and overlay linker scripts
+  on their own `sym.<ovl>.txt` and `sym.engine.txt`, so editing those
+  rebuilds or re-splits. `decomp.py` takes `CPPFLAGS`/`ASFLAGS` from the
+  Makefile (`make print-VAR`). `try` prints `STILL-ASM` for a function whose
+  INCLUDE_ASM is still in place instead of a self-match.
+- **Swarm clones and splat output.** Clones get `asm/` and `linkers/` copied
+  from this checkout; since 2026-10-14 they are copied again when
+  `configs/USA`'s sym/rel files or yamls change (a fingerprint in the clone's
+  `.git/swarm-data`). Run `make split` here after such a change, before a
+  swarm run: the clones copy this checkout's `asm/`. Before the fix, a symbol
+  split made every gate fail ("can't open asm/nonmatchings/.../func_X.s").
+- **Toolchain image tag.** `tools/dk` and `tools/dk.ps1` tag the image
+  `psx-decomp:<git hash-object of the Dockerfile, 12 chars>`, so a Dockerfile
+  change builds a new image by itself; nothing to bump.
+- A unit whose last function ends in padding `nop`s (and rodata ending in
+  zero padding) comes out short once that function is C: add a splat
+  `[offset, pad]` subsegment after it (`configs/USA/main.yaml` has the two
+  for `ps1/modchip_msg`).
+- The swarm refuses any patch that adds inline asm, even a GTE macro, and a
+  big-mode function then parks as "no progress" though its sessions said
+  MATCH. Read the parks' `result.json` notes after a run: `func_8001AA48`
+  was such a case, committed by hand with its macro (`gte_ldv0_t`) next to
+  `gte_ldv0_w` in `include/bash/main.h`, the precedent for game-specific
+  GTE macros.
+- The swarm: start it with the Bash tool's `run_in_background`, not `&`, and
+  wait for `run <id> finished` in `swarm.log` (or the pid gone, by
+  `tasklist //FI "PID eq N"`; `process.kill(pid, 0)` doesn't work for it on
+  Windows). Don't wait on a bare `fatal`: git errors quoted in the log
+  contain it. `swarm.log` timestamps are UTC.
+- Git Bash heredocs can fail outright ("unexpected EOF while looking for
+  matching quote") on long scripts with backticks and quotes: write the
+  script with the Write tool and run it with `tools/dk python3 build/x.py`.
+- Before 2026-10-13, `try` masked every relocated word, so a `j` to the
+  wrong label inside the function still "matched alone" and only the full
+  build failed. Local jumps are compared now; a "matches alone, full build
+  doesn't" refusal from before then is worth a fresh `try`.
+- Everything runs through `tools/dk` (Docker); the host has no Python.
+- In shell loops, give `tools/dk` `</dev/null` (it runs `docker -i`). But
+  never with a heredoc: `tools/dk python3 - <<EOF ... </dev/null` silently
+  runs nothing.
+- Git Bash heredocs collapse `\\` to `\`: write Python with escapes using
+  the Write tool.
+- A C error does not stop the build: the Makefile pipes `cc1` into maspsx
+  and `as`, so the pipeline's status is `as`'s and a partial object gets
+  linked (a missed field rename showed up only as a 20-byte-short exe). After
+  header changes, grep the build log for `stdin:N:` lines that are not
+  warnings.
+- `tools/dk` right after `git checkout` sometimes hits a Windows
+  `PermissionError`; retry. Writing a source file (`main.c`) from a script
+  in a loop can hit it too, now and then: retry the write, and check the
+  file is back to its base after a variant loop (`git diff`).
+- **main.exe has no target `.s` files** (it is fully matched, so splat
+  writes none): `make diff`, `regions` and `vars` can't align a main.exe
+  function. To rework one, `objdump -d -r` the current object as the target
+  and diff a variant's disassembly against it.
+- `make permute` runs in its own container: stopping the background task
+  doesn't stop it. `docker stop` it before running `done`.
+- Stopping `swarm.mjs permute` early (a STOP file or Ctrl+C) saves nothing,
+  and its STOP file then blocks the next run until deleted. Copy the best
+  `output-SCORE-N/` from `<swarm>/permuters/hN/build/permuter/NAME/` first,
+  apply its `diff.txt` in that clone, measure it, and write `best.diff` and
+  `best.json` (`git diff` in the clone, against its HEAD).
+
+**decomp.py**
+- `done` refuses when another function in the file is also un-`INCLUDE_ASM`ed.
+  For a batch, keep the full file aside, `git checkout` the source, apply
+  and `done` one function at a time. `done` also applies the same C to
+  byte-identical copies in the file and commits them together: skip those.
+- `done`'s scope check compares names: commit renames before matching.
+- `make diff` shows at most 40 rows. For the whole function, `decomp.py try
+  NAME --file F.c` (a draft swapped in) or `decomp.py regions NAME`.
+- Giving a core function its prototype can break old `auto` matches that
+  call it with no arguments (m2c dropped a pass-through `a0`). Pass what
+  the argument register holds at the call; the code doesn't change
+  (`KillNAS((NAS *)arg0)` in six overlay Init functions).
+- A new prototype can also change a matched caller's code through the
+  type it assigns to (`D_800C5BB0` had to become `NAS *`). Run `make check`
+  after adding one.
+- Every inline asm spelling, register pins included, is a lint error since
+  2026-10-22 (only C), in macros and inlines too; `gte_*` macros are exempt.
+- Renaming a function to a leak-declared name and back loses its owned
+  declaration; re-add it by hand.
+- `rename` prints `ERROR: unknown function OVL:ADDR` for data symbols; the
+  rename still works.
+- `functions.json` names can lag `sym.*.txt` renames; don't trust them for
+  file paths.
+
+**splat and the build**
+- splat only writes `.s` files for functions a C file `INCLUDE_ASM`s, and never
+  rewrites `src/`. After adding symbols to an overlay with no C yet, delete
+  its scaffold `.c` and re-split. `make check` won't notice a stale object
+  (`.c.o` doesn't depend on the `.s`): use `make verify` after any re-split.
+- Packed segments need `align: 4` on every segment in the file.
+- `make verify`'s splat "Unable to determine a segment" errors for
+  `funcEvSpError`/`funcEvSpErrorx` are harmless.
+
+**Matching and types**
+- Matched-but-mistyped functions (`void f(void)` from the old `auto`) are the
+  likeliest type stalls: retype them when a caller needs it.
+- splat marks functions with cop2 moves as `/* Handwritten function */`; they
+  are ordinary C with Sony's GTE macros. m2c can't draft them.
+- `bool` is 32 bits. `NAS+0x58` is a per-object pointer (`EXTobject` for
+  Arkenoid balls, other types elsewhere): leave it `void *`.
+- **A `HeroInfo *` parameter used as `base + (s32)p` is a hero index.**
+  `SetHeroAction` and `SetHeroSeq` take `s32 player` since 2026-10-25 (335
+  and 135 casts dropped, `make check` OK each time), and so do the handlers that only
+  pass it on (`func_800C7E68`, `func_800C7EB0`, `func_800BC948`,
+  `func_800BCA18`). Type new ones `s32` from the start. `PlotSpiralSat`'s one
+  cast call of `SetHeroAction` stays: its file has no prototype in scope, and
+  the cast makes that call void so jump2 can't merge it with the others.
+- The leak's prototype order follows code order inside a file, so the
+  neighbours of a named function are good naming candidates.
+- AST entry: `{id, Init, Plot}`, `0x80026D00` is the empty stub; pointers
+  below `0x800B32B4` are engine functions.
+- The GTE table's `ll`/`lc`/`sqr` entries come from encodings, not a retail
+  match: if one mismatches by a bit, check `tools/scripts/dmpsx.py` first.
+- Grepping asm for `4A`/`4B` opcode bytes also hits ASCII in data ("MARK").
+- The port's `--no-window` is for one-frame boot checks only (playtest.mjs): a level run with it crashes in `texture_scaled`
+  (no window, no texture cache), with or without any change. Shoot levels with `--window W H`.
+- In a test run of Crate Crush (`--mode 1 --skip-intro --skip-loading`) the round's GO is at about vblank 276 to 300; a press
+  before it does nothing. A hero taunts on triangle (`--press N 1000`, the engine's `dir & 0x1000`), attacks on square (`8000`).
+  With no presses the game's AI plays player 1 as `--bot` does, and a run goes the same way every time, so a move seen at a
+  vblank in one run can be shot at that vblank in the next.
+- A test run opens no sound device: `audio_play_sample` gives -1, so `audio_sample_playing` is never true, unless the run records
+  (`--wav FILE`) or plays (`--sound`). Two `--wav` runs that differ only in one sound, subtracted, show just that sound.
+- A run takes at most 64 `--shot`s (MAX_SHOTS in port/main.c); one more and it stops with "unknown option --shot".
+- A hero's body box (`FindCollisionBox(eng, 0x40)`, what crates and heroes stop against) is copied from its model's mesh as the
+  hero's made (CreateHeroes' `FetchDefaultColBox`, the mesh `HeroEntities` shows), not read per frame: a hero's frames carry no
+  boxes. Anything that changes a hero's model after that has to fetch it again (extraheroes.c, `body_box`).
+- The victory's hero sounds (UpdateHeroVictory): step 0 is the announcer saying the winner's name (each hero's wait after it fits
+  the name), then 0x1B0, then step 2 the winner's own cheer.
+
+## Session log
+
+.
 
 - 2026-12-02: Release 1.7.1 (the user's go), the first by a release PR. Before it, at the user's word, no pop-ups: the data's remake
   tries its source, then a disc image beside the program, else plays on. The Windows package's archive check failed once on chance
