@@ -534,11 +534,14 @@ in its own fonts, Lilita One and Inter (SIL Open Font License, fetched by CMake 
   game will show.
 - **Examples** for the VIDEO rows whose change is hard to see in a moving game (the user's ask, 2026-12-05: antialiasing zoomed in
   was hard to see; and in the game's own models, not made-up ones, the user's word): RESOLUTION, FRAME RATE, VSYNC, ANTIALIAS,
-  TEXTURES, UPSCALE and ICONS split the preview, the demo's frame as the PlayStation drew it on the left and the player's on the
-  right, zoomed in on the same place, following the value as it changes (`draw_example`). The left is a second picture `gfx.c`
-  draws only while the launcher asks for it (`gfx_want_psx`, `gfx_psx_picture`): the same frame's triangles at step 1, into a
-  240-line target the window's shape, 1 sample, nearest texels. UPSCALE's left is that picture with the upscaled textures (the
-  atlas is shared), so OFF is told by its label; VSYNC off tears the right half at a wandering line, as a screen would.
+  TEXTURES, UPSCALE and ICONS split the preview, zoomed in on the same place, the player's picture on the right and on the left the
+  same with only that setting as the PlayStation had it (not all of them at once: a 240-line picture blown up as squares is no
+  fairer to the game than to the setting, the user's word), following the value as it changes (`draw_example`). The left is a
+  second picture `gfx.c` draws only while the launcher asks for it (`gfx_want_psx(GFX_PSX_*)`, `gfx_psx_picture`) from the same
+  frame's triangles at the same step, one sample a pixel: at 240 lines for RESOLUTION, shown smoothed as a television did; once a
+  game frame for FRAME RATE; with square texels for TEXTURES; and for UPSCALE and ICONS with each upscaled or crisp texture's
+  `plain` twin, the game's own made beside it in the atlas. ICONS centres on the first hero's picture drawn (`gfx_psx_icon`), as
+  each game has them somewhere else. VSYNC off tears the right half at a wandering line, as a screen would.
 - **Esc quits** the launcher (as QUIT does: settings saved), unless a control is set to Esc, a key is being set, or the JOIN code
   is being typed.
 - **PLAY starts the game again from its beginning** (`platform_restart`, as an online game does: Online play, The start), without

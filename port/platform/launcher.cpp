@@ -1726,21 +1726,22 @@ void right_side(ImDrawList *d, float x, float top, float bottom, const char *tit
 
 /* A row of the list on the left: its words, its value between arrows, lit if it's chosen. Clicks and pointing are kept as acts */
 /* --- the VIDEO page's examples ---
-   For the rows whose change is hard to see at a glance: the game's own frame twice, side by side and cut from the same place, the
-   PlayStation's on the left (gfx.c draws it again for this: 240 lines, one sample, square texels, 30 times a second) and the
-   player's own picture on the right, both blown up with their pixels square, so the difference shows in the game's own models and
-   textures. They follow the row's value as it changes. */
+   For the rows whose change is hard to see at a glance: the game's own frame twice, side by side and cut from the same place. On the
+   right the player's own picture; on the left gfx.c draws it again with the player's settings but the row's, which is as the
+   PlayStation had it (GFX_PSX_*): one sample, square texels, the textures or the heroes' pictures as the game has them, 30 times a
+   second, or 240 lines (shown smoothed, as a television did, not as squares). They follow the row's value as it changes. */
 
-int Examples; /* an example's shown this draw: gfx.c draws the PlayStation's picture */
+int Examples; /* the example shown this draw (GFX_PSX_*): gfx.c draws its picture */
 
 int example_of(int video) {
     return video == VIDEO_RENDER || video == VIDEO_FPS || video == VIDEO_VSYNC || video == VIDEO_ANTIALIAS || video == VIDEO_TEXTURES ||
            video == VIDEO_UPSCALE || video == VIDEO_ICONS;
 }
 
-/* A picture's part, around (cx, cy) as fractions of it, shown zoom times as big as it would fill the height: filling the box */
+/* A picture's part, around (cx, cy) as fractions of it, shown zoom times as big as it would fill the height: filling the box. Its
+   pixels square, or smooth */
 void cut_picture(ImDrawList *d, void *pic, int pw, int ph, float x, float y, float w, float h, float cx, float cy, float zoom,
-                 ImDrawFlags corners) {
+                 ImDrawFlags corners, int smooth = 0) {
     float high = 1.0f / zoom, wide = high * (w / h) / ((float)pw / (float)ph);
 
     if (wide > 1) {
@@ -1749,38 +1750,66 @@ void cut_picture(ImDrawList *d, void *pic, int pw, int ph, float x, float y, flo
     }
     cx = SDL_clamp(cx, wide / 2, 1 - wide / 2);
     cy = SDL_clamp(cy, high / 2, 1 - high / 2);
-    d->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest, nullptr);
+    if (!smooth) {
+        d->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest, nullptr);
+    }
     d->AddImageRounded((ImTextureID)(intptr_t)pic, at(x, y), at(x + w, y + h), ImVec2(cx - wide / 2, cy - high / 2), ImVec2(cx + wide / 2, cy + high / 2),
                        IM_COL32_WHITE, 16 * S, corners);
-    d->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+    if (!smooth) {
+        d->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+    }
 }
 
-/* The example in the preview's box, for a VIDEO row that has one. 0 if there's no PlayStation picture yet, and the game's shows */
+/* The example in the preview's box, for a VIDEO row that has one */
 int draw_example(ImDrawList *d, int video, const char *yours) {
+    int like = video == VIDEO_RENDER ? GFX_PSX_LINES : video == VIDEO_FPS ? GFX_PSX_FPS : video == VIDEO_ANTIALIAS ? GFX_PSX_SAMPLES
+             : video == VIDEO_TEXTURES ? GFX_PSX_TEXELS : video == VIDEO_UPSCALE ? GFX_PSX_UPSCALE : video == VIDEO_ICONS ? GFX_PSX_ICONS
+             : GFX_PSX_NONE;
     int psw = 0, psh = 0;
-    void *ps = gfx_psx_picture(&psw, &psh);
+    void *ps = like != GFX_PSX_NONE ? gfx_psx_picture(like, &psw, &psh) : nullptr;
     float x = PreviewX, y = PreviewY, w = PreviewW, h = PreviewH, half = (w - 4) / 2;
-    /* where: the arena's middle, close; the heroes' pictures at the top left; or all of it, to see it move */
+    /* where: the arena's middle, close; around the first hero's picture; or all of it, to see it move */
     float cx = 0.5f, cy = 0.55f, zoom = 3;
+    int smooth = 0;
+    static float icon[4] = { 0.02f, 0.02f, 0.2f, 0.2f };
 
-    if (ps == nullptr || Pic.pic == nullptr || psw <= 0 || psh <= 0) {
+    Examples = like;
+    if (Pic.pic == nullptr) {
         return 0;
     }
+    if (ps == nullptr || psw <= 0 || psh <= 0) {
+        /* VSYNC's, or till the other's drawn: the player's own both sides */
+        ps = Pic.pic;
+        psw = Pic.pw;
+        psh = Pic.ph;
+    }
     switch (video) {
+    case VIDEO_RENDER:
+        zoom = 2;
+        smooth = 1;
+        break;
     case VIDEO_ANTIALIAS: zoom = 4; break;
     case VIDEO_TEXTURES:
     case VIDEO_UPSCALE: zoom = 3.5f; break;
-    case VIDEO_ICONS:
-        cx = 0.1f;
-        cy = 0.1f;
-        zoom = 4;
+    case VIDEO_ICONS: {
+        float box[4], fit;
+
+        if (gfx_psx_icon(box) && box[2] > box[0] && box[3] > box[1]) {
+            SDL_memcpy(icon, box, sizeof(box));
+        }
+        cx = (icon[0] + icon[2]) / 2;
+        cy = (icon[1] + icon[3]) / 2;
+        /* the picture filling the box's height, or its width, with some room round it */
+        fit = SDL_max((icon[3] - icon[1]) * 1.4f, (icon[2] - icon[0]) * 1.4f * ((float)psw / psh) / (half / h));
+        zoom = SDL_clamp(1.0f / fit, 1.5f, 8.0f);
         break;
+    }
     case VIDEO_FPS:
     case VIDEO_VSYNC: zoom = 1.2f; break;
     default: break;
     }
     box(d, x, y, w, h, IM_COL32(0, 0, 0, 255), 16);
-    cut_picture(d, ps, psw, psh, x, y, half, h, cx, cy, zoom, ImDrawFlags_RoundCornersLeft);
+    cut_picture(d, ps, psw, psh, x, y, half, h, cx, cy, zoom, ImDrawFlags_RoundCornersLeft, smooth);
     if (video == VIDEO_VSYNC && !settings()->vsync) {
         /* torn: the top of the screen still the last picture, as far as the card had got when it was swapped, so what moves is cut */
         static unsigned seed = 1;
@@ -1791,7 +1820,7 @@ int draw_example(ImDrawList *d, int video, const char *yours) {
         cut_picture(d, Pic.pic, Pic.pw, Pic.ph, x + half + 4, y, half, h, cx - 0.012f, cy, zoom, ImDrawFlags_RoundCornersRight);
         d->PopClipRect();
     } else {
-        cut_picture(d, Pic.pic, Pic.pw, Pic.ph, x + half + 4, y, half, h, cx, cy, zoom, ImDrawFlags_RoundCornersRight);
+        cut_picture(d, Pic.pic, Pic.pw, Pic.ph, x + half + 4, y, half, h, cx, cy, zoom, ImDrawFlags_RoundCornersRight, smooth);
     }
     /* which is which */
     {
@@ -2047,7 +2076,6 @@ void draw_settings(ImDrawList *d, float top, float bottom) {
             gx += side + 12;
         }
     } else if (r.kind == R_VIDEO && example_of(r.id)) {
-        Examples = 1;
         row_value(r, value, sizeof(value), gname, sizeof(gname));
         draw_example(d, r.id, value);
     }
