@@ -683,7 +683,9 @@ Newest first, a few lines each. Details are in the commits.
   draws the demo's frame a second time, at step 1 into a 240-line, 1-sample, nearest target, only while the launcher asks
   (`gfx_want_psx`), and the preview splits PLAYSTATION | YOURS zoomed in. Then, at the user's word (240 lines as squares was
   a disservice, too pixelated), the left is the player's picture with only the row's setting put back (GFX_PSX_*), RESOLUTION's
-  shown smoothed; upscaled and crisp textures keep a `plain` twin for it, and ICONS finds a hero's picture (`gfx_psx_icon`). Esc quits the launcher (unless bound, or a key or code is
+  shown smoothed; upscaled and crisp textures keep a `plain` twin for it, and ICONS finds a hero's picture (`gfx_psx_icon`). AA and UPSCALE
+  do work (in-game diff: AA 13k px, UPSCALE 42k px of a frame), but on the floor showed nothing: AA and TEXTURES now look at the
+  biggest model (`gfx_psx_model`), UPSCALE at a hero's picture. Esc quits the launcher (unless bound, or a key or code is
   being typed). controls 10/10 (Esc case added); Linux builds. Gotcha: a JS `replace` whose replacement holds `$`` pastes in all the
   text before the match: the entry below duplicated this log's first 682 lines until mended.
 - 2026-12-05: The launcher redone as design B (the user's pick of three mockups, after the old one in the game's menus outgrew its

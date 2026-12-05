@@ -1760,6 +1760,24 @@ void cut_picture(ImDrawList *d, void *pic, int pw, int ph, float x, float y, flo
     }
 }
 
+/* Where an example looks: around a box (fractions of the picture), filling the half's height or width with some room, followed
+   smoothly as it moves. The last place, if there's none this frame */
+void aim_at(const float *box, int pw, int ph, float half, float h, float room, float most, float *cx, float *cy, float *zoom) {
+    static float at_x = 0.5f, at_y = 0.55f, at_zoom = 3;
+    static int last_frame = -1;
+    float fit = SDL_max((box[3] - box[1]) * room, (box[2] - box[0]) * room * ((float)pw / ph) / (half / h));
+    float want_zoom = SDL_clamp(1.0f / fit, 1.5f, most);
+    float k = ImGui::GetFrameCount() == last_frame + 1 ? 0.15f : 1.0f; /* straight there when the example's just shown */
+
+    last_frame = ImGui::GetFrameCount();
+    at_x += ((box[0] + box[2]) / 2 - at_x) * k;
+    at_y += ((box[1] + box[3]) / 2 - at_y) * k;
+    at_zoom += (want_zoom - at_zoom) * k;
+    *cx = at_x;
+    *cy = at_y;
+    *zoom = at_zoom;
+}
+
 /* The example in the preview's box, for a VIDEO row that has one */
 int draw_example(ImDrawList *d, int video, const char *yours) {
     int like = video == VIDEO_RENDER ? GFX_PSX_LINES : video == VIDEO_FPS ? GFX_PSX_FPS : video == VIDEO_ANTIALIAS ? GFX_PSX_SAMPLES
@@ -1771,7 +1789,7 @@ int draw_example(ImDrawList *d, int video, const char *yours) {
     /* where: the arena's middle, close; around the first hero's picture; or all of it, to see it move */
     float cx = 0.5f, cy = 0.55f, zoom = 3;
     int smooth = 0;
-    static float icon[4] = { 0.02f, 0.02f, 0.2f, 0.2f };
+    static float icon[4] = { 0.02f, 0.02f, 0.2f, 0.2f }, model[4] = { 0.4f, 0.4f, 0.6f, 0.7f };
 
     Examples = like;
     if (Pic.pic == nullptr) {
@@ -1788,20 +1806,28 @@ int draw_example(ImDrawList *d, int video, const char *yours) {
         zoom = 2;
         smooth = 1;
         break;
-    case VIDEO_ANTIALIAS: zoom = 4; break;
+    case VIDEO_ANTIALIAS:
     case VIDEO_TEXTURES:
-    case VIDEO_UPSCALE: zoom = 3.5f; break;
+    case VIDEO_UPSCALE:
+        /* a hero's model, close: its edges and its textures are where these show, more than the flat floor's. Except UPSCALE's, with
+           ICONS ORIGINAL: the heroes' models are mostly painted, not textured, and their pictures are upscaled too, and show it most */
+        if (!(video == VIDEO_UPSCALE && !settings()->icons)) {
+            float box[4];
+
+            if (gfx_psx_model(box) && box[2] > box[0] && box[3] > box[1]) {
+                SDL_memcpy(model, box, sizeof(box));
+            }
+            aim_at(model, psw, psh, half, h, 1.15f, 6.0f, &cx, &cy, &zoom);
+            break;
+        }
+        /* fall through */
     case VIDEO_ICONS: {
-        float box[4], fit;
+        float box[4];
 
         if (gfx_psx_icon(box) && box[2] > box[0] && box[3] > box[1]) {
             SDL_memcpy(icon, box, sizeof(box));
         }
-        cx = (icon[0] + icon[2]) / 2;
-        cy = (icon[1] + icon[3]) / 2;
-        /* the picture filling the box's height, or its width, with some room round it */
-        fit = SDL_max((icon[3] - icon[1]) * 1.4f, (icon[2] - icon[0]) * 1.4f * ((float)psw / psh) / (half / h));
-        zoom = SDL_clamp(1.0f / fit, 1.5f, 8.0f);
+        aim_at(icon, psw, psh, half, h, 1.1f, 8.0f, &cx, &cy, &zoom);
         break;
     }
     case VIDEO_FPS:

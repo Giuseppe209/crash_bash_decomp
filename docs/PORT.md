@@ -540,8 +540,10 @@ in its own fonts, Lilita One and Inter (SIL Open Font License, fetched by CMake 
   second picture `gfx.c` draws only while the launcher asks for it (`gfx_want_psx(GFX_PSX_*)`, `gfx_psx_picture`) from the same
   frame's triangles at the same step, one sample a pixel: at 240 lines for RESOLUTION, shown smoothed as a television did; once a
   game frame for FRAME RATE; with square texels for TEXTURES; and for UPSCALE and ICONS with each upscaled or crisp texture's
-  `plain` twin, the game's own made beside it in the atlas. ICONS centres on the first hero's picture drawn (`gfx_psx_icon`), as
-  each game has them somewhere else. VSYNC off tears the right half at a wandering line, as a screen would.
+  `plain` twin, the game's own made beside it in the atlas. Each looks where its setting shows (the user asked whether AA and UPSCALE did anything: on the
+  arena's flat floor they hardly showed): ANTIALIAS and TEXTURES at the model with the most faces (`gfx_psx_model`, a hero most
+  often), ICONS, and UPSCALE with ICONS ORIGINAL, at the first hero's picture drawn (`gfx_psx_icon`), as each game has them somewhere
+  else; followed smoothly as they move. VSYNC off tears the right half at a wandering line, as a screen would.
 - **Esc quits** the launcher (as QUIT does: settings saved), unless a control is set to Esc, a key is being set, or the JOIN code
   is being typed.
 - **PLAY starts the game again from its beginning** (`platform_restart`, as an online game does: Online play, The start), without

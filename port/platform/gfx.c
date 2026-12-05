@@ -1602,6 +1602,13 @@ static SDL_GPUGraphicsPipeline *PsxPipes[6]; /* as Pipes, for one sample */
 static int PsxW, PsxH, PsxLike, PsxShown, PsxHasIcon;
 static unsigned FrameSerial, PsxSerial;
 static float PsxIcon[4]; /* the first hero's picture's corners, in clip space */
+static float PsxModel[4]; /* the biggest model's */
+static int PsxHasModel;
+#define PSX_GROUPS 16
+typedef struct {
+    float box[4];
+    int faces;
+} PsxGroup; /* the depth-tested faces that touch, as a model's do */
 
 void gfx_want_psx(int like) {
     if (like != PsxLike) {
@@ -1616,15 +1623,35 @@ void *gfx_psx_picture(int like, int *w, int *h) {
     return like != GFX_PSX_NONE && like == PsxLike && PsxShown ? PsxTarget : NULL;
 }
 
-int gfx_psx_icon(float box[4]) {
-    if (!PsxHasIcon) {
+/* a box in clip space as fractions of the picture, from its top left */
+static int psx_box(int has, const float *clip, float box[4]) {
+    if (!has) {
         return 0;
     }
-    box[0] = (PsxIcon[0] + 1) / 2;
-    box[1] = (1 - PsxIcon[3]) / 2;
-    box[2] = (PsxIcon[2] + 1) / 2;
-    box[3] = (1 - PsxIcon[1]) / 2;
+    box[0] = (clip[0] + 1) / 2;
+    box[1] = (1 - clip[3]) / 2;
+    box[2] = (clip[2] + 1) / 2;
+    box[3] = (1 - clip[1]) / 2;
     return 1;
+}
+
+int gfx_psx_icon(float box[4]) {
+    return psx_box(PsxHasIcon, PsxIcon, box);
+}
+
+int gfx_psx_model(float box[4]) {
+    return psx_box(PsxHasModel, PsxModel, box);
+}
+
+static int boxes_touch(const float *a, const float *b, float gap) {
+    return a[0] <= b[2] + gap && a[2] >= b[0] - gap && a[1] <= b[3] + gap && a[3] >= b[1] - gap;
+}
+
+static void box_add(float *a, const float *b) {
+    a[0] = SDL_min(a[0], b[0]);
+    a[1] = SDL_min(a[1], b[1]);
+    a[2] = SDL_max(a[2], b[2]);
+    a[3] = SDL_max(a[3], b[3]);
 }
 
 /* Its picture and pipelines, made the first time and again when the window's shape or the setting changes */
@@ -1680,6 +1707,8 @@ static int put_tris(GpuVert *gv, Uint32 *at, Run *runs, int numRuns, float step,
     int i;
     const GfxTex *icon = NULL;
     int smooth = Smooth && like != GFX_PSX_TEXELS;
+    PsxGroup groups[PSX_GROUPS];
+    int numGroups = 0;
 
     if (like != GFX_PSX_NONE) {
         PsxHasIcon = 0;
@@ -1721,30 +1750,50 @@ static int put_tris(GpuVert *gv, Uint32 *at, Run *runs, int numRuns, float step,
             put_vert(&gv[used++], &t->v[1], t->moving ? &t->from[1] : NULL, step, tex, depth, smooth);
             put_vert(&gv[used++], &t->v[2], t->moving ? &t->from[2] : NULL, step, tex, depth, smooth);
             r->count += 3;
-            /* the first hero's picture, for the example to be shown at: its corners, and those beside them of the same picture */
-            if (like != GFX_PSX_NONE && p == 0 && t->tex != NULL && t->tex->icon && (icon == NULL || icon == t->tex)) {
-                float box[4] = { 2, 2, -2, -2 }, gap = 0.04f;
+            /* for the example to be shown at: the first hero's picture (its corners, and those beside them of the same picture), and
+               the models (depth-tested faces, in groups that touch) */
+            if (like != GFX_PSX_NONE && p == 0 && ((t->tex != NULL && t->tex->icon && (icon == NULL || icon == t->tex)) || t->depth)) {
+                float box[4] = { 2, 2, -2, -2 };
                 int k;
 
                 for (k = 1; k <= 3; k++) {
                     float x = gv[used - k].x / gv[used - k].w, y = gv[used - k].y / gv[used - k].w;
+                    float b[4] = { x, y, x, y };
 
-                    box[0] = SDL_min(box[0], x);
-                    box[1] = SDL_min(box[1], y);
-                    box[2] = SDL_max(box[2], x);
-                    box[3] = SDL_max(box[3], y);
+                    box_add(box, b);
                 }
-                if (icon == NULL) {
+                if (t->depth) {
+                    for (k = 0; k < numGroups && !boxes_touch(box, groups[k].box, 0.01f); k++) {
+                    }
+                    if (k == numGroups && numGroups < PSX_GROUPS) {
+                        SDL_memcpy(groups[numGroups].box, box, sizeof(box));
+                        groups[numGroups++].faces = 0;
+                    }
+                    if (k < numGroups) {
+                        box_add(groups[k].box, box);
+                        groups[k].faces++;
+                    }
+                } else if (icon == NULL) {
                     icon = t->tex;
                     SDL_memcpy(PsxIcon, box, sizeof(box));
                     PsxHasIcon = 1;
-                } else if (box[0] <= PsxIcon[2] + gap && box[2] >= PsxIcon[0] - gap && box[1] <= PsxIcon[3] + gap && box[3] >= PsxIcon[1] - gap) {
-                    PsxIcon[0] = SDL_min(PsxIcon[0], box[0]);
-                    PsxIcon[1] = SDL_min(PsxIcon[1], box[1]);
-                    PsxIcon[2] = SDL_max(PsxIcon[2], box[2]);
-                    PsxIcon[3] = SDL_max(PsxIcon[3], box[3]);
+                } else if (boxes_touch(box, PsxIcon, 0.04f)) {
+                    box_add(PsxIcon, box);
                 }
             }
+        }
+    }
+    if (like != GFX_PSX_NONE) {
+        int best = -1, k;
+
+        for (k = 0; k < numGroups; k++) {
+            if (best < 0 || groups[k].faces > groups[best].faces) {
+                best = k;
+            }
+        }
+        PsxHasModel = best >= 0 && groups[best].faces >= 8;
+        if (PsxHasModel) {
+            SDL_memcpy(PsxModel, groups[best].box, sizeof(PsxModel));
         }
     }
     *at = used;

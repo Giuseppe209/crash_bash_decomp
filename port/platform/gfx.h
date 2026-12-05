@@ -140,5 +140,6 @@ enum { GFX_PSX_NONE, GFX_PSX_LINES, GFX_PSX_FPS, GFX_PSX_SAMPLES, GFX_PSX_TEXELS
 void gfx_want_psx(int like);
 void *gfx_psx_picture(int like, int *w, int *h);
 int gfx_psx_icon(float box[4]);
+int gfx_psx_model(float box[4]); /* and where the model with the most faces in it was, the same way: a hero, most often */
 
 #endif
