@@ -63,6 +63,14 @@ leads**, add any new gotcha, and add one short entry at the top of the
 
 ## Next
 
+**First, the launcher's VIDEO examples (the user's to-do, 2026-12-05, PR 27):**
+
+- ANTIALIAS, TEXTURES and UPSCALE aim at the model with the most faces (`gfx_psx_model`), which is often scenery: the user saw it
+  looking at a tree. Use a hero for sure: either follow a hero's model as a camera would (pick by the object that draws it,
+  `gfx_mark_owner`, not by face count), or show a still model instead of the moving demo.
+- ICONS (and UPSCALE with ICONS ORIGINAL) still don't zoom on the heroes' pictures right (`gfx_psx_icon`, `aim_at`). Look at
+  it in the user's own window (maximised, 3840 wide) and in more games than Pogo Painter before guessing.
+
 ROADMAP-B.md, Part 7, more for the PC port, in its order (2026-11-01, the user's list). Parts 1 to 6 are done:
 
 1. Done 2026-10-29: **the final test** (Part 4; 4.4 closed by decision).
