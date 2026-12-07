@@ -679,6 +679,10 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-12-07: a wide view's mirror image of Crashball's left pipe end, on the right, flashed with the left goal's light (a player's
+  report): it copied the left pipe's sub with its mesh, the lit one as that player was scored on, whose faces aren't the ones listed.
+  It now draws the left pipe's own placed mesh (`scene->placements`), unlit. Mode 14 at 60, wide: only the left goal's lit frames
+  change, and only there; the right goal's are byte for byte as before.
 - 2026-12-07: Crashball's scoreboards jumped up and down at 60 and 120 as they flashed for a goal (a player's report, all three
   boards, in a wide view). The flash swaps a board's mesh for its lit one every 4 frames (`BLINK_D38`, `UpdateArkFloor`), 360
   triangles to 414-438 (300 to 381 when a wide view's edge cuts the right one), and `follow_owners` moved an object with no triangles
