@@ -537,7 +537,7 @@ static int atlas_size_for(int factor) {
 }
 
 static void set_upscale(int factor) {
-    int size;
+    int size, old_factor = Upscale, old_size = AtlasSize;
 
     PackGeneration = texpack_generation();
     size = atlas_size_for(factor);
@@ -548,6 +548,17 @@ static void set_upscale(int factor) {
         free(AtlasPixels);
         AtlasSize = size;
         make_atlas();
+        /* no room for the bigger atlas: the factor it had stays, on the atlas it had. Without even that, nothing's drawn from here
+           (Ready), rather than drawn through an atlas that isn't there */
+        if (Atlas == NULL || AtlasPixels == NULL) {
+            fprintf(stderr, "gfx: no room for textures upscaled %dx; staying at %dx\n", factor, old_factor);
+            SDL_ReleaseGPUTexture(Device, Atlas);
+            free(AtlasPixels);
+            Upscale = old_factor;
+            AtlasSize = old_size;
+            make_atlas();
+            Ready = Atlas != NULL && AtlasPixels != NULL;
+        }
     }
     atlas_reset();
 }
