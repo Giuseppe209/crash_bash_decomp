@@ -63,6 +63,11 @@ leads**, add any new gotcha, and add one short entry at the top of the
 
 ## Next
 
+The launcher's VIDEO examples' to-do (2026-12-05) is done (2026-12-20, PR 27, the user's to look at): they look at a player's
+hero and at a hero's picture, by the game's own word. Seen once while testing, not followed up: four launcher windows at once,
+two of them 3440 wide, all crashed in the same second in `D3D12_PushVertexUniformData` under `launcher_draw` (a lost device,
+most likely; one window alone never did).
+
 ROADMAP-B.md, Part 7, more for the PC port, in its order (2026-11-01, the user's list). Parts 1 to 6 are done:
 
 1. Done 2026-10-29: **the final test** (Part 4; 4.4 closed by decision).
@@ -679,6 +684,60 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-12-22: The README leads with the port, in pictures, for its RecompLauncher page (the user's ask; in-game pictures are
+  fine to commit, their word). `docs/screenshots/`: a hero shot, six games, the launcher's pages, Bobby, and three GIFs (the
+  PlayStation's 512 x 240 picture against the port's with a line wiping between; 4:3 opening to 16:9 and 21:9; the VIDEO page's
+  examples). The decomp's part comes after the port's, TRANSLATING.md is in the docs table, and Coming soon tells of the remaster
+  for Nitro-Fueled's owners, with no picture of it yet (the user's word). Taken with `--shot` from a build of `main`: games by
+  `--mode N` with every picture setting on, the launcher by `--launcher --press`, one window at a time. A `--mode` run has
+  TESTING on screen, so the build they were taken with had that word blanked (`PauseTexts[PAUSE_TEXT_DEMO]`), never committed.
+  RecompLauncher's page draws the README with its own small Markdown reader (its `site.js`, `mdFull`): Markdown pictures and
+  tables work and relative paths go to the default branch's raw files, HTML layout is flattened to lines, and a picture whose
+  address has `badge` in it is left out. So pictures side by side are Markdown tables, which GitHub shows too. GIFs are made
+  with Pillow in `tools/dk`, each frame storing only its changed pixels (the commit hook refuses a file over 2 MB).
+  Two are animated WebPs instead: the PlayStation comparison, as a GIF's 256 colours looked rough (the user's word), and the
+  frame rates, 30 beside 60 in N. Ballism, close in on the middle and at half speed: whole and at real speed the two sides
+  looked the same (the user's word), the balls moving two or three pixels a frame. 120 was tried beside them and taken out at the user's
+  word, as a picture on a web page shows 60 a second at most. For those: a test run draws the pictures between frames only
+  without `--turbo`; 60's are a game frame behind 30's (`--shot` at vblank V+2 is 30's V); and for 120, `--vsync 0` on a
+  60 Hz screen or pictures are left out, and `--shot` takes one picture a vblank, so its second needs a change to `gfx.c`.
+- 2026-12-20: The user tried the launcher's examples (PR 27) and asked four things. ICONS's left side changed with the value:
+  with ORIGINAL it showed UPSCALE's texture, as only a `crisp` one took its `plain` twin; now a hero's picture's does either way
+  (`GFX_SHOWS_PORTRAIT`, `put_tris`). The examples' left label is PSX. PROMPTS' AS YOU PLAY is AUTO DETECT and THE GAME'S OWN is
+  ORIGINAL ICONS, and with it the CONTROLS preview shows the font's own pictures (`launcher_game_prompt`, `draw.c`: the face
+  buttons, L1 and R1, trimmed, each texel 0.625 wide as the 512-wide screen has it). Controls 10/10, Linux links. `tools/dk`'s
+  image failed to rebuild (apt-get, exit 100) when asked for PIL: not looked into.
+- 2026-12-20: The launcher's VIDEO examples look at a hero for certain, and at a hero's picture (the user's two to-dos, PR 27).
+  The game marks the triangles (`gfx_mark_shows`): `draw_owner` a player's hero (`Heroes[].hero_sub`, or a later part of its
+  engine), `draw_face_quad` a sprite `is_icon` knows; `put_tris` boxes them, in place of the model with the most faces (a
+  tree, often) and the first icon-textured triangle. ICONS was only right with ORIGINAL, by a fixed top left guess: reproduced with
+  the user's settings (widescreen, CRISP, AA 8, 120 FPS), where it looked at a wall. A hero's box is its solid faces, and the
+  view follows its place closely (a jump cut its head off). Then, at the user's word (a hero bouncing on a pogo stick from that close made them feel sick; and to
+  zoom on the pinball game's top player): the launcher's demo is Crashball, always (`DEMO_MODE` in `settingsmenu.c`; it had only
+  ever been Pogo Painter, as its count of demos started again with the overlay), and the hero looked at is the one furthest up the
+  screen, Cortex at the top goal in the demo. Looked at at 1280 x 720 and maximised (3440 x 1369 on this screen). `controls` and
+  `identical` pass, Linux builds.
+- 2026-12-07: coming back to a warp room could crash (a player's report: Warp Room 3, from Snow Bash's gem challenge, reading
+  address 2 in `HubPreMoveHero`). `InitialiseHUB` moves the hero once (`HubInitHero`) before `HubInitGateways`, so the gateway it came
+  back to can have no table yet, and `HubGatewayKind` read through it, as the PS1 did harmlessly. A gateway with no table is no kind now
+  (`HubGatewayKind`, `HubGatewayIsKind`, `HubSelectedLevel`). `playtest.mjs adventure` for 15 minutes: 77 warp room entries, no crash.
+- 2026-12-05: The launcher's VIDEO examples are the game's own frame (the user's word: real models, not made-up ones): `gfx.c`
+  draws the demo's frame a second time, at step 1 into a 240-line, 1-sample, nearest target, only while the launcher asks
+  (`gfx_want_psx`), and the preview splits PLAYSTATION | YOURS zoomed in. Then, at the user's word (240 lines as squares was
+  a disservice, too pixelated), the left is the player's picture with only the row's setting put back (GFX_PSX_*), RESOLUTION's
+  shown smoothed; upscaled and crisp textures keep a `plain` twin for it, and ICONS finds a hero's picture (`gfx_psx_icon`). AA and UPSCALE
+  do work (in-game diff: AA 13k px, UPSCALE 42k px of a frame), but on the floor showed nothing: AA and TEXTURES now look at the
+  biggest model (`gfx_psx_model`), UPSCALE at a hero's picture. Esc quits the launcher (unless bound, or a key or code is
+  being typed). controls 10/10 (Esc case added); Linux builds. Gotcha: a JS `replace` whose replacement holds `$`` pastes in all the
+  text before the match: the entry below duplicated this log's first 682 lines until mended.
+- 2026-12-05: The launcher redone as design B (the user's pick of three mockups, after the old one in the game's menus outgrew its
+  screen): `platform/launcher.cpp`, Dear ImGui over the game, which plays its demo behind so VIDEO changes show live, with close-up
+  previews and Square to compare with the original. Tabs PLAY, ONLINE, SETTINGS (pages), CREDITS, QUIT; Kenney's glyphs follow
+  PROMPTS; PLAY always starts the game again (`--restart-on-play` gone). Its words are `port/assets/lang/en.txt`, built in and
+  copied beside the program as `lang/en.txt`; a `lang/<code>.txt` is a language (TRANSLATING.md). English only: other languages
+  are for people to write (the user's word). `settingsmenu.c` is now only the demo's driver. Tests moved to the new layout:
+  controls 9/9 (also Linux), pads, online 29/29, identical 18/18. Gotcha: the test logs' `launcher: opened URL` starts with
+  "open", so a filter for `launcher: open` needs the `open$` anchor.
 - 2026-12-02: Release 1.7.1 (the user's go), the first by a release PR. Before it, at the user's word, no pop-ups: the data's remake
   tries its source, then a disc image beside the program, else plays on. The Windows package's archive check failed once on chance
   matches (u16 counting runs, and file 2D9's slack holding Bash overlay leftovers): it samples inside listed files and skips counting
