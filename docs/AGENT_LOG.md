@@ -717,6 +717,10 @@ Newest first, a few lines each. Details are in the commits.
   ever been Pogo Painter, as its count of demos started again with the overlay), and the hero looked at is the one furthest up the
   screen, Cortex at the top goal in the demo. Looked at at 1280 x 720 and maximised (3440 x 1369 on this screen). `controls` and
   `identical` pass, Linux builds.
+- 2026-12-07: coming back to a warp room could crash (a player's report: Warp Room 3, from Snow Bash's gem challenge, reading
+  address 2 in `HubPreMoveHero`). `InitialiseHUB` moves the hero once (`HubInitHero`) before `HubInitGateways`, so the gateway it came
+  back to can have no table yet, and `HubGatewayKind` read through it, as the PS1 did harmlessly. A gateway with no table is no kind now
+  (`HubGatewayKind`, `HubGatewayIsKind`, `HubSelectedLevel`). `playtest.mjs adventure` for 15 minutes: 77 warp room entries, no crash.
 - 2026-12-05: The launcher's VIDEO examples are the game's own frame (the user's word: real models, not made-up ones): `gfx.c`
   draws the demo's frame a second time, at step 1 into a 240-line, 1-sample, nearest target, only while the launcher asks
   (`gfx_want_psx`), and the preview splits PLAYSTATION | YOURS zoomed in. Then, at the user's word (240 lines as squares was
