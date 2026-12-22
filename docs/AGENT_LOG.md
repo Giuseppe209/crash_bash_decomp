@@ -684,6 +684,23 @@ A retail-DAT reader for scratch scripts: `scratch/retail.py` (`each(fmt)`).
 
 Newest first, a few lines each. Details are in the commits.
 
+- 2026-12-22: The README leads with the port, in pictures, for its RecompLauncher page (the user's ask; in-game pictures are
+  fine to commit, their word). `docs/screenshots/`: a hero shot, six games, the launcher's pages, Bobby, and three GIFs (the
+  PlayStation's 512 x 240 picture against the port's with a line wiping between; 4:3 opening to 16:9 and 21:9; the VIDEO page's
+  examples). The decomp's part comes after the port's, TRANSLATING.md is in the docs table, and Coming soon tells of the remaster
+  for Nitro-Fueled's owners, with no picture of it yet (the user's word). Taken with `--shot` from a build of `main`: games by
+  `--mode N` with every picture setting on, the launcher by `--launcher --press`, one window at a time. A `--mode` run has
+  TESTING on screen, so the build they were taken with had that word blanked (`PauseTexts[PAUSE_TEXT_DEMO]`), never committed.
+  RecompLauncher's page draws the README with its own small Markdown reader (its `site.js`, `mdFull`): Markdown pictures and
+  tables work and relative paths go to the default branch's raw files, HTML layout is flattened to lines, and a picture whose
+  address has `badge` in it is left out. So pictures side by side are Markdown tables, which GitHub shows too. GIFs are made
+  with Pillow in `tools/dk`, each frame storing only its changed pixels (the commit hook refuses a file over 2 MB).
+  Two are animated WebPs instead: the PlayStation comparison, as a GIF's 256 colours looked rough (the user's word), and the
+  frame rates, 30 beside 60 in N. Ballism, close in on the middle and at half speed: whole and at real speed the two sides
+  looked the same (the user's word), the balls moving two or three pixels a frame. 120 was tried beside them and taken out at the user's
+  word, as a picture on a web page shows 60 a second at most. For those: a test run draws the pictures between frames only
+  without `--turbo`; 60's are a game frame behind 30's (`--shot` at vblank V+2 is 30's V); and for 120, `--vsync 0` on a
+  60 Hz screen or pictures are left out, and `--shot` takes one picture a vblank, so its second needs a change to `gfx.c`.
 - 2026-12-20: The user tried the launcher's examples (PR 27) and asked four things. ICONS's left side changed with the value:
   with ORIGINAL it showed UPSCALE's texture, as only a `crisp` one took its `plain` twin; now a hero's picture's does either way
   (`GFX_SHOWS_PORTRAIT`, `put_tris`). The examples' left label is PSX. PROMPTS' AS YOU PLAY is AUTO DETECT and THE GAME'S OWN is
